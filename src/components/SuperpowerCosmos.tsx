@@ -673,8 +673,10 @@ export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
         a: idIndex[from], b: idIndex[to], score: 0,
         traceStep: traceStep >= 0 && TRACE_PATH[traceStep] === from ? traceStep : -1,
         pull: { x: 0, y: 0, z: 0 },
+        pullVelocity: { x: 0, y: 0, z: 0 },
       };
     });
+    const selectedFilaments = new Int16Array(5);
     const masks: FilamentOccluder[] = N.map(() => ({ x: 0, y: 0, depth: 1, radius: 0 }));
     const nodeLight = new Float32Array(N.length);
     const flashAt = new Float64Array(N.length).fill(-Infinity);
@@ -812,7 +814,7 @@ export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
     let hoverId: string | null = null;
     let touchPreview = false;
     let openTime = -Infinity;
-    const pointer = { x: 0, y: 0, speed: 0, at: -Infinity, type: '' };
+    const pointer = { x: 0, y: 0, vx: 0, vy: 0, at: -Infinity, type: '' };
     let pointerActive = false;
     const attractor: WorldPoint = { x: 0, y: 0, z: 0 };
     let fieldStrength = 0;
@@ -859,7 +861,7 @@ export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
     const projection: [number, number, number] = [0, 0, 0];
 
     // Intersect the cursor ray with the camera-facing plane through the original destination.
-    function projectPointer(end: WorldPoint, out: WorldPoint) {
+    function projectPointer(end: WorldPoint, out: WorldPoint, velocity: WorldPoint, dragDecay: number) {
       const [sx, screenY, persp] = proj(end.x, end.y, end.z, projection);
       const scale = SC * curBr * Math.max(0.2, camZoom * userZoom * persp);
       const dx = (pointer.x - sx) / scale;
@@ -868,13 +870,21 @@ export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
       out.x = end.x + dx * cy + dz * sy;
       out.y = end.y + dy * cp;
       out.z = end.z + (-dx * sy + dz * cy) / depthScale;
+      const vx = pointer.vx * dragDecay / scale;
+      const vy = -pointer.vy * dragDecay / scale;
+      velocity.x = vx * cy - vy * sp * sy;
+      velocity.y = vy * cp;
+      velocity.z = (-vx * sy - vy * sp * cy) / depthScale;
     }
 
     function trackPointer(e: PointerEvent) {
       const now = performance.now() / 1000;
       const elapsed = Math.max(0.008, now - pointer.at);
-      const speed = pointerActive ? Math.hypot(e.clientX - pointer.x, e.clientY - pointer.y) / elapsed : 0;
-      pointer.speed += (sat(speed / 1500) - pointer.speed) * (1 - Math.exp(-elapsed * 35));
+      const response = 1 - Math.exp(-elapsed * 24);
+      const vx = pointerActive ? (e.clientX - pointer.x) / elapsed : 0;
+      const vy = pointerActive ? (e.clientY - pointer.y) / elapsed : 0;
+      pointer.vx = lerp(pointer.vx, Math.max(-2400, Math.min(2400, vx)), response);
+      pointer.vy = lerp(pointer.vy, Math.max(-2400, Math.min(2400, vy)), response);
       pointer.x = e.clientX;
       pointer.y = e.clientY;
       pointer.at = now;
@@ -932,7 +942,7 @@ export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
 
     function clearHover() {
       pointerActive = false;
-      pointer.speed = 0;
+      pointer.vx = pointer.vy = 0;
       hoverId = null;
       hideTip();
       if (!isDragging) c.style.cursor = 'grab';
@@ -1614,32 +1624,41 @@ export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
 
       const hovered = traceFocused ? TRACE_NODE : traceAvailable ? hoverId : null;
       if (pointer.type === 'touch' && !isDragging && t - pointer.at > 0.44) pointerActive = false;
-      const speed = pointer.speed * Math.exp(-Math.max(0, t - pointer.at) * 8);
+      const dragDecay = Math.exp(-Math.max(0, t - pointer.at) * 8);
+      const speed = sat(Math.hypot(pointer.vx, pointer.vy) * dragDecay / 1500);
       const canCapture = pointerActive && traceAvailable && !reduced && !hovered &&
         (!isDragging || pointer.type === 'touch' && !didOrbit);
-      const radius = (pointer.type === 'touch' ? 45 : 60) + 16 * speed;
-      let first = -1, second = -1;
+      const touch = pointer.type === 'touch';
+      const radius = (touch ? 47 : Math.max(78, Math.min(120, Math.min(W, H) * 0.13))) + 20 * speed;
+      const capacity = touch ? 1 : quality + 3;
+      let selectedCount = 0;
       for (let i = 0; i < filaments.length; i++) {
         const edge = filaments[i];
-        edge.score = canCapture ? edge.proximity(pointer.x, pointer.y, proj, radius) : 0;
-        if (edge.score < 0.09) continue;
-        if (first === -1 || edge.score > filaments[first].score) {
-          second = first;
-          first = i;
-        } else if (second === -1 || edge.score > filaments[second].score) {
-          second = i;
+        edge.score = canCapture ? edge.proximity(pointer.x, pointer.y, proj, t, radius) : 0;
+        if (edge.score <= 0.025) continue;
+        let slot = Math.min(selectedCount, capacity - 1);
+        if (selectedCount === capacity && edge.score <= filaments[selectedFilaments[slot]].score) continue;
+        while (slot > 0 && edge.score > filaments[selectedFilaments[slot - 1]].score) {
+          selectedFilaments[slot] = selectedFilaments[slot - 1];
+          slot--;
         }
+        selectedFilaments[slot] = i;
+        selectedCount = Math.min(selectedCount + 1, capacity);
       }
-      if (pointer.type === 'touch' || quality === 0) second = -1;
+      const first = selectedCount > 0 ? selectedFilaments[0] : -1;
       for (let i = 0; i < filaments.length; i++) {
         const edge = filaments[i];
-        const captured = i === first || i === second;
+        let captured = false;
+        for (let slot = 0; slot < selectedCount; slot++) captured ||= selectedFilaments[slot] === i;
         const related = edge.start.id === hovered || edge.end.id === hovered ||
           hovered === TRACE_NODE && edge.traceStep >= 0;
         const highlighted = focusSet.has(edge.a) || focusSet.has(edge.b) || galNode === TRACE_NODE && edge.traceStep >= 0;
-        if (captured) projectPointer(edge.end, edge.pull);
+        if (captured) projectPointer(edge.end, edge.pull, edge.pullVelocity, dragDecay);
         const focus = related ? 1 : hovered ? -0.32 : highlighted ? 0.55 : 0;
-        if (edge.advance(dt, t, captured ? edge.pull : undefined, speed, sat(edge.score), focus, related, reduced)) {
+        if (edge.advance(
+          dt, t, captured ? edge.pull : undefined, speed, sat(edge.score), focus, related, reduced,
+          captured ? edge.pullVelocity : undefined,
+        )) {
           flashAt[edge.b] = t;
           for (const neighbor of filaments) {
             if (neighbor !== edge && (neighbor.a === edge.b || neighbor.b === edge.b)) {
