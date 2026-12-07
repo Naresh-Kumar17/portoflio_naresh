@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useTheme } from '../contexts/ThemeContext';
 import { projects } from '../data/projects';
 import { createFilament, type WorldPoint, type FilamentOccluder } from './cosmosFilaments';
@@ -395,6 +396,13 @@ const TRACE_NODE = 'air_quality';
 const TRACE_PROJECT = projects.find(({ id }) => id === 'air-quality-forecasting')!;
 const TRACE_PATH = ['growth', 'ds_category', TRACE_NODE];
 const NODE_LAYOUT_KEY = 'cosmos-node-layout-v1';
+const PROJECT_NODES: Record<string, string> = {
+  'svm-handwritten-digits': 'svm_digits',
+  'road-accident-severity': 'accident_severity',
+  'air-quality-forecasting': TRACE_NODE,
+  'dataset-doctor': 'dataset_doctor',
+  'cosmos-portfolio': 'cosmos_portfolio',
+};
 
 const RLAB: Record<string, string> = {
   entry: 'Naresh',
@@ -623,6 +631,7 @@ export interface SuperpowerCosmosProps {
 export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const { theme, toggleTheme } = useTheme();
+  const navigate = useNavigate();
 
   useEffect(() => {
     const root = containerRef.current;
@@ -828,11 +837,11 @@ export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
     }
 
     // ── State Variables ──
-    let mode: 'cold' | 'field' | 'page' | 'trans' = 'cold';
+    let mode: 'field' | 'page' | 'trans' = 'field';
     let P = 0, transDir = 1, playing = false;
-    let camZoom = 1, coldP = 0;
-    let fieldSel: string | null = 'naresh';
-    let focusSet = new Set<number>([idIndex['naresh']]);
+    let camZoom = 1;
+    let fieldSel: string | null = null;
+    let focusSet = new Set<number>();
     let hoverId: string | null = null;
     let touchPreview = false;
     let openTime = -Infinity;
@@ -844,7 +853,7 @@ export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
     let galMode: 'area' | 'node' | null = null;
     let galNode: string | null = null;
 
-    let curRot = 0, curBr = 1, lastTs = 0;
+    let idlePhase = 0, curBr = 1, lastTs = 0;
     let fieldCX = 0.5, fieldCXt = 0.5;
     let userZoom = 1, viewRot = 0, viewTiltX = 0.18, userInteracted = false;
 
@@ -1109,7 +1118,7 @@ export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
       tip.style.opacity = '0';
     }
 
-    function setFieldFocus(rawId: string) {
+    function setFieldFocus(rawId: string, showGallery = true) {
       const targetId = REGION_TO_HUB[rawId] || rawId;
       const n = byId[targetId];
       if (!n) return;
@@ -1132,12 +1141,12 @@ export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
       const childrenIndices = children.map((cId: string) => idIndex[cId]).filter((idx: number | undefined) => idx !== undefined);
 
       focusSet = new Set([i, ...childrenIndices]);
-      galMode = children.length > 0 ? 'area' : 'node';
-      galNode = targetId;
+      galMode = showGallery ? (children.length > 0 ? 'area' : 'node') : null;
+      galNode = showGallery ? targetId : null;
 
       setTabsOn();
       renderGallery();
-      if (targetId === TRACE_NODE && (keyboardTrace || previewAction)) {
+      if (showGallery && targetId === TRACE_NODE && (keyboardTrace || previewAction)) {
         galleryEl.querySelector<HTMLElement>('#gallery-close-btn')?.focus({ preventScroll: true });
       }
     }
@@ -1156,6 +1165,7 @@ export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
       galNode = null;
       userZoom = 1;
       viewRot = 0;
+      idlePhase = 0;
       viewTiltX = 0;
       userInteracted = false;
       fieldCX = fieldCXt = 0.5;
@@ -1546,6 +1556,21 @@ export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
         <div class="gdesc">${n.sum || n.body || ''}</div>
         ${customDossierHTML}
         ${actionButtons}
+        ${n.id === 'growth' ? `
+          <details class="project-browser">
+            <summary>Browse Projects</summary>
+            <label>
+              <span>Category</span>
+              <select>
+                <option value="all">All projects</option>
+                <option value="data-science">Data Science</option>
+                <option value="machine-learning">Machine Learning</option>
+                <option value="web">Web Development</option>
+              </select>
+            </label>
+            <ul aria-label="Projects"></ul>
+          </details>
+        ` : ''}
         ${skillsHTML}
         ${items.length > 0 ? `<div class="gcaplab">${sectionLabel} (${items.length})</div><div class="gcards-grid">${cardsHTML}</div>` : ''}
       `;
@@ -1570,6 +1595,44 @@ export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
           }
         };
       });
+
+      const browser = galleryEl.querySelector('.project-browser');
+      if (browser) {
+        const list = browser.querySelector('ul')!;
+        const filter = browser.querySelector('select')!;
+        const rows = projects.map(project => {
+          const item = document.createElement('li');
+          const link = document.createElement('a');
+          const path = '/projects/' + encodeURIComponent(project.id);
+          link.href = path;
+          link.textContent = project.title;
+          link.onclick = event => {
+            if (event.button !== 0 || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+            event.preventDefault();
+            navigate(path);
+          };
+          item.append(link);
+          const nodeId = PROJECT_NODES[project.id];
+          if (nodeId && byId[nodeId]) {
+            const locate = document.createElement('button');
+            locate.type = 'button';
+            locate.textContent = 'Show on map';
+            locate.setAttribute('aria-label', 'Show ' + project.title + ' on map');
+            locate.onclick = () => {
+              setFieldFocus(nodeId, false);
+              tabsEl.querySelector<HTMLButtonElement>('[data-tab-id="projects"]')?.focus({ preventScroll: true });
+            };
+            item.append(locate);
+          }
+          list.append(item);
+          return { item, category: project.category };
+        });
+        filter.onchange = () => {
+          for (const { item, category } of rows) {
+            item.hidden = filter.value !== 'all' && category !== filter.value;
+          }
+        };
+      }
     }
 
     // Full editorial overlay removed
@@ -1624,20 +1687,11 @@ export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
       curCamY = lerp(curCamY, targetCamY, flight);
       camZoom = lerp(camZoom, targetCamZoom, flight);
 
-      if (mode === 'cold') {
-        coldP += reduced ? 1 : dt;
-        if (coldP >= 1) {
-          coldP = 1;
-          mode = 'field';
-          setFieldFocus('naresh');
-        }
-        camZoom = lerp(0.6, 1.0, ease(coldP));
+      // Keep automatic motion close to the visitor's chosen view.
+      if (!isDragging && !galMode && !reduced) {
+        idlePhase = (idlePhase + dt * (userInteracted ? 0.16 : 0.22)) % (Math.PI * 2);
       }
-
-      // Continuous ambient celestial rotation (keeps gently revolving)
-      if (!isDragging && !reduced) {
-        curRot += dt * (userInteracted ? 0.018 : 0.022);
-      }
+      const curRot = Math.sin(idlePhase) * 0.13;
       curBr = reduced ? 1 : 1 + Math.sin(t * 0.5) * 0.02;
       cy = Math.cos(curRot + viewRot);
       sy = Math.sin(curRot + viewRot);
@@ -1648,8 +1702,7 @@ export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
       fieldCXt = 0.5;
       fieldCX += (fieldCXt - fieldCX) * 0.08;
 
-      const fieldLike = mode === 'field' || mode === 'cold';
-      const eViz = fieldLike ? 0 : ease(P);
+      const eViz = mode === 'field' ? 0 : ease(P);
       const LITE = document.documentElement.dataset.theme === 'light';
       const traceAvailable = mode === 'field' && !galMode;
       const keyboardTrace = traceAvailable && document.activeElement === traceButton;
@@ -2070,7 +2123,7 @@ export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
       window.removeEventListener('cosmos-focus', handleCosmosFocus);
       audioEngine.stop();
     };
-  }, []);
+  }, [navigate]);
 
   return (
     <div ref={containerRef} className="superpower-cosmos-wrapper">
