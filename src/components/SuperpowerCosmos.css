@@ -87,7 +87,7 @@
   gap: 6px 14px;
 }
 
-.cosmos-intro__links a {
+.cosmos-intro__links > :is(a, button) {
   display: inline-flex;
   min-height: 44px;
   align-items: center;
@@ -102,17 +102,19 @@
 
 .cosmos-intro__links .cosmos-intro__featured {
   padding: 0 13px;
+  border: 0;
   border-radius: 999px;
   background: #9b8fff;
   color: #100e1a;
   text-decoration: none;
+  cursor: pointer;
 }
 
-.cosmos-intro__links a:hover {
+.cosmos-intro__links > :is(a, button):hover {
   text-decoration: underline;
 }
 
-.cosmos-intro__links a:focus-visible {
+.cosmos-intro__links > :is(a, button):focus-visible {
   outline: 2px solid var(--ink);
   outline-offset: 3px;
 }

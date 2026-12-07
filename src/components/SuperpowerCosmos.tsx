@@ -1,8 +1,8 @@
 import { useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight } from 'lucide-react';
 import { useTheme } from '../contexts/ThemeContext';
 import { profile } from '../data/profile';
+import { DigitLab } from './DigitLab';
 import './SuperpowerCosmos.css';
 
 interface DrawnLabelBox {
@@ -1744,9 +1744,7 @@ export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
           I build models for handwritten digits, road safety, and air quality.
         </p>
         <div className="cosmos-intro__links">
-          <Link className="cosmos-intro__featured" to="/projects/svm-handwritten-digits">
-            Featured project <ArrowRight size={16} aria-hidden="true" />
-          </Link>
+          <DigitLab />
           <Link to="/projects">All projects</Link>
         </div>
       </header>
