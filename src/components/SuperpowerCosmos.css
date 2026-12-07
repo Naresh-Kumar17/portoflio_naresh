@@ -671,6 +671,18 @@ body.origen #gallery,body.origen #page{opacity:0!important;transform:translateX(
   background: #faf7ee;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .gallery-backdrop,
+  #gallery {
+    transition: none !important;
+  }
+
+  #gallery .gcard,
+  #gallery .ghero {
+    animation: none;
+  }
+}
+
 .trace-case-study {
   align-self: flex-start;
   margin: 10px 0;
