@@ -597,3 +597,87 @@ body.origen #gallery,body.origen #page{opacity:0!important;transform:translateX(
   pointer-events: none !important;
   transform: translateY(-10px) !important;
 }
+.trace-node,
+.trace-preview {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 24;
+}
+
+.trace-node {
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: transparent;
+  font-size: 0;
+  pointer-events: none;
+}
+
+.trace-node:focus-visible {
+  outline: 2px solid #22c55e;
+  outline-offset: 4px;
+}
+
+.trace-preview {
+  box-sizing: border-box;
+  width: min(246px, calc(100vw - 24px));
+  padding: 13px 15px;
+  color: #fafaf7;
+  background: rgba(18, 16, 28, .96);
+  border: 1px solid rgba(34, 197, 94, .42);
+  border-radius: 12px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, .23);
+  pointer-events: none;
+}
+
+.trace-preview strong {
+  font: 700 12px/1.5 var(--mono);
+}
+
+.trace-preview p {
+  margin: 5px 0 0;
+  color: inherit;
+  font: 13px/1.5 var(--sans);
+}
+
+.trace-preview button {
+  margin-top: 8px;
+  min-height: 44px;
+  padding: 5px 12px;
+  border: 1px solid #22c55e;
+  border-radius: 8px;
+  color: inherit;
+  background: transparent;
+  font: 600 11px var(--mono);
+  pointer-events: auto;
+  touch-action: manipulation;
+  cursor: pointer;
+}
+
+.trace-preview:has(button:not([hidden])) {
+  width: min(320px, calc(100vw - 24px));
+  padding: 10px 13px;
+}
+
+.trace-preview:has(button:not([hidden])) p {
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+[data-theme="light"] .trace-preview {
+  color: #0a0a0a;
+  background: #faf7ee;
+}
+
+.trace-case-study {
+  align-self: flex-start;
+  margin: 10px 0;
+  text-decoration: none;
+}
+
+.gallery-backdrop.trace-opening {
+  background: rgba(8, 7, 16, .35);
+  backdrop-filter: none;
+}

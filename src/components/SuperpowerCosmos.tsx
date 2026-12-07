@@ -1,5 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useTheme } from '../contexts/ThemeContext';
+import { projects } from '../data/projects';
+import { createFilament, type WorldPoint } from './cosmosFilaments';
 import './SuperpowerCosmos.css';
 
 interface DrawnLabelBox {
@@ -389,6 +391,11 @@ const COLOR: Record<string, string> = {
   web: '#38BDF8'        // Sky Blue / Web Development
 };
 
+const TRACE_NODE = 'air_quality';
+const TRACE_PROJECT = projects.find(({ id }) => id === 'air-quality-forecasting')!;
+const TRACE_ROUTE = '/projects/' + TRACE_PROJECT.id;
+const TRACE_PATH = ['growth', 'ds_category', TRACE_NODE];
+
 const RLAB: Record<string, string> = {
   entry: 'Naresh',
   skills: 'Skills',
@@ -652,6 +659,15 @@ export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
     const resetOrbitBtn = root.querySelector('#reset-orbit') as HTMLElement;
     const zoomInBtn = root.querySelector('#zoom-in') as HTMLElement;
     const zoomOutBtn = root.querySelector('#zoom-out') as HTMLElement;
+    const traceButton = root.querySelector<HTMLButtonElement>('.trace-node')!;
+    const tracePreview = root.querySelector<HTMLElement>('.trace-preview')!;
+    const traceOpen = tracePreview.querySelector('button')!;
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const interaction = new AbortController();
+    const { signal } = interaction;
+    const filaments = new Map(TRACE_PATH.slice(1).map((id, index) => [
+      id, createFilament(byId[TRACE_PATH[index]], byId[id], COLOR[byId[id].region], index * 1.7),
+    ]));
 
     if (galleryBackdrop) {
       galleryBackdrop.onclick = (e) => {
@@ -757,6 +773,10 @@ export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
     let fieldSel: string | null = 'naresh';
     let focusSet = new Set<number>([idIndex['naresh']]);
     let hoverId: string | null = null;
+    let touchPreview = false;
+    let openTime = -Infinity;
+    let pointer: { x: number; y: number } | null = null;
+    let traceLabel: DrawnLabelBox | undefined;
     let galMode: 'area' | 'node' | null = null;
     let galNode: string | null = null;
 
@@ -802,14 +822,36 @@ export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
       return [W * fieldCX + x1 * SC * Z, H / 2 - y1 * SC * Z, persp];
     }
 
+    // Unproject displacement on the plane through the endpoint at its current camera depth.
+    function pointerOffset(end: WorldPoint, x: number, y: number, strength: number): WorldPoint {
+      const [sx, sy, persp] = proj(end.x, end.y, end.z);
+      const scale = SC * Math.max(0.2, camZoom * userZoom * persp) * curBr;
+      const dx = (x - sx) / scale;
+      const dy = (sy - y) / scale;
+      const amount = Math.min(strength, 7 / (Math.hypot(dx, dy) || 1));
+      const yaw = curRot + viewRot;
+      const depth = -dy * Math.sin(viewTiltX);
+      return {
+        x: amount * (dx * Math.cos(yaw) + depth * Math.sin(yaw)),
+        y: amount * dy * Math.cos(viewTiltX),
+        z: amount * (-dx * Math.sin(yaw) + depth * Math.cos(yaw)) / 1.3,
+      };
+    }
+
     // ── Interaction: Pointer, Drag, Click ──
     let isDragging = false, dragStartX = 0, dragStartY = 0;
     let startRot = 0, startTilt = 0;
+    let activePointer: number | null = null;
+    let didOrbit = false;
 
     c.style.cursor = 'grab';
 
     c.addEventListener('pointerdown', (e: PointerEvent) => {
+      if (activePointer !== null || e.button !== 0) return;
+      activePointer = e.pointerId;
       isDragging = true;
+      didOrbit = false;
+      clearHover();
       c.style.cursor = 'grabbing';
       dragStartX = e.clientX;
       dragStartY = e.clientY;
@@ -818,74 +860,108 @@ export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
       userInteracted = true;
       try {
         c.setPointerCapture(e.pointerId);
-      } catch (_) {}
-    });
+      } catch {}
+    }, { signal });
 
     window.addEventListener('pointermove', (e: PointerEvent) => {
       const mouseX = e.clientX, mouseY = e.clientY;
       if (isDragging) {
+        if (activePointer !== e.pointerId) return;
         const dx = (mouseX - dragStartX) / W;
         const dy = (mouseY - dragStartY) / H;
         viewRot = startRot + dx * 2.5;
         viewTiltX = Math.max(-0.6, Math.min(0.6, startTilt + dy * 1.8));
+        if (Math.hypot(mouseX - dragStartX, mouseY - dragStartY) >= 8) {
+          didOrbit = true;
+          touchPreview = false;
+        }
+        return;
       }
 
-      // Check node hover in field mode
-      if (mode === 'field') {
-        let best: any = null, bestDist = 36;
-        for (let i = 0; i < N.length; i++) {
-          const [sx, sy] = proj(N[i].x, N[i].y, (N[i] as any).z);
-          const d = Math.hypot(mouseX - sx, mouseY - sy);
-          if (d < Math.max(bestDist, N[i].r * 22 * userZoom)) {
-            bestDist = d;
-            best = N[i];
-          }
-        }
-        if (best !== hoverId) {
-          hoverId = best ? best.id : null;
-          c.style.cursor = isDragging ? 'grabbing' : (best ? 'pointer' : 'grab');
-          if (best) showTip(best, mouseX, mouseY);
-          else hideTip();
-        } else if (best) {
-          tip.style.left = mouseX + 'px';
-          tip.style.top = mouseY + 'px';
-        }
+      if (e.pointerType === 'touch' || e.target !== c || mode !== 'field' || galMode) {
+        clearHover();
+        return;
       }
-    });
+      pointer = { x: mouseX, y: mouseY };
+    }, { signal });
+
+    function clearHover() {
+      pointer = null;
+      hoverId = null;
+      hideTip();
+      if (!isDragging) c.style.cursor = 'grab';
+    }
+
+    c.addEventListener('pointerleave', clearHover, { signal });
+    window.addEventListener('blur', () => {
+      activePointer = null;
+      isDragging = false;
+      clearHover();
+    }, { signal });
 
     window.addEventListener('pointerup', (e: PointerEvent) => {
-      if (!isDragging) return;
+      if (activePointer !== e.pointerId) return;
+      activePointer = null;
       isDragging = false;
-      c.style.cursor = hoverId ? 'pointer' : 'grab';
+      c.style.cursor = 'grab';
       const dist = Math.hypot(e.clientX - dragStartX, e.clientY - dragStartY);
-      if (dist < 8) {
-        handleCanvasClick(e.clientX, e.clientY);
+      if (!didOrbit && dist < 8) {
+        handleCanvasClick(e.clientX, e.clientY, e.pointerType === 'touch');
       }
-    });
+    }, { signal });
+
+    function cancelDrag(e: PointerEvent) {
+      if (activePointer !== e.pointerId) return;
+      activePointer = null;
+      isDragging = false;
+      clearHover();
+    }
+    c.addEventListener('pointercancel', cancelDrag, { signal });
 
     c.addEventListener('wheel', (e: WheelEvent) => {
       e.preventDefault();
       userInteracted = true;
       const delta = e.deltaY > 0 ? 0.9 : 1.1;
       userZoom = Math.max(0.6, Math.min(2.8, userZoom * delta));
-    }, { passive: false });
+    }, { passive: false, signal });
 
-    function handleCanvasClick(clientX: number, clientY: number) {
-      if (mode !== 'field') return;
-      for (let i = 0; i < N.length; i++) {
-        const [sx, sy] = proj(N[i].x, N[i].y, (N[i] as any).z);
-        const hitR = Math.max(32, N[i].r * 22 * userZoom);
-                if (Math.hypot(clientX - sx, clientY - sy) <= hitR) {
-          const clickedNode = N[i];
-          setFieldFocus(clickedNode.id);
-          return;
+    function hitNode(x: number, y: number) {
+      if (traceLabel && x >= traceLabel.x1 && x <= traceLabel.x2 && y >= traceLabel.y1 && y <= traceLabel.y2) {
+        return byId[TRACE_NODE];
+      }
+      let closest: (typeof N)[number] | undefined;
+      let best = Infinity;
+      for (const node of N) {
+        const [sx, sy] = proj(node.x, node.y, node.z);
+        const distance = Math.hypot(x - sx, y - sy);
+        if (distance <= Math.max(32, node.r * 22 * userZoom) && distance < best) {
+          closest = node;
+          best = distance;
         }
       }
-      // Clicked on empty space: close gallery drawer & return to all
-      if (galMode) {
-        goHome();
+      return closest;
+    }
+
+    function handleCanvasClick(clientX: number, clientY: number, touch: boolean) {
+      if (mode !== 'field') return;
+      const node = hitNode(clientX, clientY);
+      touchPreview = touch && node?.id === TRACE_NODE;
+      if (touchPreview) {
+        userInteracted = true;
+        return;
+      }
+      if (node) setFieldFocus(node.id);
+      else if (galMode) goHome();
+    }
+
+    function activateTrace() {
+      if (mode === 'field' && !galMode) {
+        userInteracted = true;
+        setFieldFocus(TRACE_NODE);
       }
     }
+    traceButton.addEventListener('click', activateTrace, { signal });
+    traceOpen.addEventListener('click', activateTrace, { signal });
 
 
     function showTip(n: any, x: number, y: number) {
@@ -911,6 +987,11 @@ export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
       const targetId = REGION_TO_HUB[rawId] || rawId;
       const n = byId[targetId];
       if (!n) return;
+      const keyboardTrace = document.activeElement === traceButton;
+      const previewAction = document.activeElement === traceOpen;
+      clearHover();
+      touchPreview = false;
+      openTime = targetId === TRACE_NODE && !reducedMotion.matches ? performance.now() / 1000 : -Infinity;
 
       fieldSel = targetId;
       const i = idIndex[targetId];
@@ -929,14 +1010,19 @@ export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
 
       setTabsOn();
       renderGallery();
+      if (targetId === TRACE_NODE && (keyboardTrace || previewAction)) {
+        galleryEl.querySelector<HTMLElement>('.trace-case-study')?.focus({ preventScroll: true });
+      }
     }
 
     function goHome() {
       mode = 'field';
       P = 0;
       playing = false;
-      hoverId = null;
-      hideTip();
+      const restoreTrace = galNode === TRACE_NODE && galleryEl.contains(document.activeElement);
+      clearHover();
+      touchPreview = false;
+      openTime = -Infinity;
       fieldSel = null;
       focusSet = new Set();
       galMode = null;
@@ -951,6 +1037,10 @@ export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
       targetCamZoom = 1.0;
       setTabsOn();
       renderGallery();
+      if (restoreTrace) {
+        traceButton.hidden = false;
+        traceButton.focus({ preventScroll: true });
+      }
     }
 
     // Editorial page mode disabled in favor of dedicated /skills and /resume pages
@@ -1338,6 +1428,14 @@ export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
         closeBtn.onclick = () => goHome();
       }
 
+      if (n.id === TRACE_NODE) {
+        const caseStudy = document.createElement('a');
+        caseStudy.className = 'trace-case-study genter';
+        caseStudy.href = TRACE_ROUTE;
+        caseStudy.textContent = 'Read the case study →';
+        galleryEl.querySelector('.gdesc')?.after(caseStudy);
+      }
+
       galleryEl.querySelectorAll('[data-go]').forEach((card: any) => {
         card.onclick = () => {
           const target = card.dataset.go;
@@ -1416,7 +1514,39 @@ export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
 
       const fieldLike = mode === 'field' || mode === 'cold';
       const eViz = fieldLike ? 0 : ease(P);
-      const LITE = theme === 'light';
+      const LITE = document.documentElement.dataset.theme === 'light';
+      const reduced = reducedMotion.matches;
+      const traceAvailable = mode === 'field' && !galMode;
+      const keyboardTrace = traceAvailable && document.activeElement === traceButton;
+      traceButton.hidden = !traceAvailable;
+      if (pointer && traceAvailable) {
+        const node = hitNode(pointer.x, pointer.y);
+        if (hoverId !== (node?.id ?? null)) {
+          hoverId = node?.id ?? null;
+          c.style.cursor = node ? 'pointer' : 'grab';
+        }
+        if (node && node.id !== TRACE_NODE && !keyboardTrace && !touchPreview) {
+          if (tip.dataset.node !== node.id || tip.style.opacity !== '1') {
+            showTip(node, pointer.x, pointer.y);
+            tip.dataset.node = node.id;
+          } else {
+            tip.style.left = pointer.x + 'px';
+            tip.style.top = pointer.y + 'px';
+          }
+        } else {
+          hideTip();
+        }
+      }
+      const traceFocused = traceAvailable && (keyboardTrace || touchPreview || hoverId === TRACE_NODE);
+      const opening = !reduced && t - openTime < 0.58;
+      galleryBackdrop.classList.toggle('trace-opening', opening);
+      const traceNode = byId[TRACE_NODE];
+      const [traceX, traceY, traceDepth] = proj(traceNode.x, traceNode.y, traceNode.z);
+      const traceRadius = Math.max(4, traceNode.r * 18 * camZoom * userZoom * traceDepth);
+      traceButton.style.transform = `translate(${traceX - traceRadius}px, ${traceY - traceRadius}px)`;
+      traceButton.style.width = traceButton.style.height = 2 * traceRadius + 'px';
+      tracePreview.hidden = !traceFocused;
+      traceOpen.hidden = !touchPreview;
 
       // 1. Background fill
       ctx.globalCompositeOperation = 'source-over';
@@ -1450,9 +1580,27 @@ export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
         }
       }
 
-      // 4. Edges & Curved Photons
+      // 4. Edges, curved photons and project traces
       ctx.globalCompositeOperation = LITE ? 'source-over' : 'lighter';
       for (const e of E) {
+        const filament = filaments.get(e[1]);
+        if (filament && TRACE_PATH[TRACE_PATH.indexOf(e[1]) - 1] === e[0]) {
+          let target: WorldPoint | undefined;
+          if (!reduced && pointer && traceAvailable && !traceFocused) {
+            const radius = 48;
+            const distance = filament.distanceTo(pointer.x, pointer.y, proj);
+            if (distance < radius) {
+              const strength = 1 - distance / radius;
+              target = pointerOffset(filament.end, pointer.x, pointer.y, strength * strength * 0.85);
+            }
+          }
+          const delay = (TRACE_PATH.indexOf(e[1]) - 1) * 0.17;
+          filament.draw(ctx, proj, {
+            time: t, dt, target, focused: traceFocused || opening || galNode === TRACE_NODE,
+            light: LITE, reduced, openPulse: opening ? (t - openTime - delay) / 0.41 : undefined,
+          });
+          continue;
+        }
         const a = idIndex[e[0]], b = idIndex[e[1]];
         if (a === undefined || b === undefined) continue;
         const na = N[a] as any, nb = N[b] as any;
@@ -1471,6 +1619,7 @@ export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
         ctx.moveTo(x1, y1);
         ctx.quadraticCurveTo(mx, my, x2, y2);
         ctx.stroke();
+        if (reduced) continue;
 
         // Travelling photon dots
         const nd = isFocus ? 3 : 1;
@@ -1495,7 +1644,7 @@ export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
         const [sx, sy, persp] = proj(n.x, n.y, n.z);
         const R = Math.max(4, n.r * 18 * camZoom * userZoom * persp);
         const col = COLOR[n.region];
-        const isHover = hoverId === n.id;
+        const isHover = hoverId === n.id || (n.id === TRACE_NODE && traceFocused);
         const isSel = fieldSel === n.id;
         const isFocus = focusSet.has(i);
         const alpha = isFocus || isHover || isSel ? 1.0 : (focusSet.size ? 0.35 : 0.85);
@@ -1648,6 +1797,21 @@ export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
         }
       }
 
+      traceLabel = drawnLabels.find(({ id }) => id === TRACE_NODE);
+      if (traceFocused) {
+        const width = tracePreview.offsetWidth;
+        const height = tracePreview.offsetHeight;
+        const right = Math.max(traceX + traceRadius, traceLabel?.x2 ?? traceX) + 12;
+        const left = Math.min(traceX - traceRadius, traceLabel?.x1 ?? traceX) - width - 12;
+        const below = Math.max(traceY + traceRadius, traceLabel?.y2 ?? traceY) + 10;
+        const above = Math.min(traceY - traceRadius, traceLabel?.y1 ?? traceY) - height - 10;
+        const bottom = H - height - 60;
+        const fitsAside = right + width <= W - 12 || left >= 12;
+        const x = right + width <= W - 12 ? right : left >= 12 ? left : traceX - width / 2;
+        const y = fitsAside ? traceY - height * 0.3 : below <= bottom ? below : above;
+        tracePreview.style.transform = `translate(${Math.max(12, Math.min(W - width - 12, x))}px, ${Math.max(60, Math.min(bottom, y))}px)`;
+      }
+
       // 6. Draw Minimap Radar (#mini)
       drawMinimap(t);
       // ── DOM sync for #page, #gallery, #pagetop ──
@@ -1715,12 +1879,13 @@ export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
 
     return () => {
       cancelAnimationFrame(animId);
+      interaction.abort();
       window.removeEventListener('resize', resize);
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('cosmos-focus', handleCosmosFocus);
       audioEngine.stop();
     };
-  }, [theme]);
+  }, []);
 
   return (
     <div ref={containerRef} className="superpower-cosmos-wrapper">
@@ -1761,6 +1926,15 @@ export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
 
       {/* ── Category Filter Tabs ── */}
       <div id="tabs" />
+
+      <button type="button" className="trace-node" aria-describedby="trace-finding" hidden>
+        {TRACE_PROJECT.title}
+      </button>
+      <div className="trace-preview" aria-labelledby="trace-title" hidden>
+        <strong id="trace-title">{TRACE_PROJECT.title}</strong>
+        <p id="trace-finding">{TRACE_PROJECT.insights?.[1]}.</p>
+        <button type="button" hidden>Open project</button>
+      </div>
 
       {/* ── Minimap ── */}
       <div id="minilbl">SITE MAP · you are here</div>
