@@ -1,5 +1,5 @@
 import { useParams, Link, Navigate } from 'react-router-dom';
-import { ArrowLeft, ExternalLink, Calendar, Layers, CheckCircle2, AlertCircle, Lightbulb, Database, Sparkles, GraduationCap, Rocket } from 'lucide-react';
+import { ArrowLeft, ExternalLink, Calendar, Lightbulb, Sparkles, GraduationCap, Rocket } from 'lucide-react';
 import { ScrollReveal } from '../components/ScrollReveal';
 import { MagneticCard } from '../components/MagneticCard';
 import { GithubIcon } from '../components/SocialIcons';
@@ -110,111 +110,6 @@ export function ProjectDetailPage() {
               <DataVisualizer />
             </section>
           </ScrollReveal>
-        )}
-
-        {/* Case Study Content */}
-        {project.caseStudy && (
-          <div className="project-detail__case-study">
-            {/* Problem & Goals */}
-            <ScrollReveal delay={200}>
-              <div className="case-study-grid">
-                {project.caseStudy.problemStatement && (
-                  <div className="case-study-card card">
-                    <div className="case-study-card__header">
-                      <div className="case-study-icon case-study-icon--alert">
-                        <AlertCircle size={20} />
-                      </div>
-                      <h2 className="case-study-card__title">The Problem</h2>
-                    </div>
-                    <p className="case-study-card__text">
-                      {project.caseStudy.problemStatement}
-                    </p>
-                  </div>
-                )}
-
-                {project.caseStudy.goals && project.caseStudy.goals.length > 0 && (
-                  <div className="case-study-card card">
-                    <div className="case-study-card__header">
-                      <div className="case-study-icon case-study-icon--success">
-                        <CheckCircle2 size={20} />
-                      </div>
-                      <h2 className="case-study-card__title">Project Objectives</h2>
-                    </div>
-                    <ul className="case-study-list">
-                      {project.caseStudy.goals.map((goal, idx) => (
-                        <li key={idx} className="case-study-list__item">
-                          <span className="case-study-list__bullet" />
-                          <span>{goal}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-              </div>
-            </ScrollReveal>
-
-            {/* Methodology & Data Quality */}
-            <ScrollReveal delay={250}>
-              <div className="case-study-grid">
-                {project.caseStudy.methodology && (
-                  <div className="case-study-card card">
-                    <div className="case-study-card__header">
-                      <div className="case-study-icon case-study-icon--violet">
-                        <Layers size={20} />
-                      </div>
-                      <h2 className="case-study-card__title">Methodology</h2>
-                    </div>
-                    <p className="case-study-card__text">
-                      {project.caseStudy.methodology}
-                    </p>
-                  </div>
-                )}
-
-                {project.caseStudy.dataQuality && (
-                  <div className="case-study-card card">
-                    <div className="case-study-card__header">
-                      <div className="case-study-icon case-study-icon--cyan">
-                        <Database size={20} />
-                      </div>
-                      <h2 className="case-study-card__title">Data Quality & Cleaning</h2>
-                    </div>
-                    <p className="case-study-card__text">
-                      {project.caseStudy.dataQuality}
-                    </p>
-                  </div>
-                )}
-              </div>
-            </ScrollReveal>
-
-            {/* Code Walkthrough */}
-            {project.caseStudy.codeSnippets && project.caseStudy.codeSnippets.length > 0 && (
-              <ScrollReveal delay={300}>
-                <section className="project-detail__code-section card">
-                  <div className="code-section__header">
-                    <h2 className="code-section__title">Implementation & Code Highlights</h2>
-                    <p className="code-section__subtitle">
-                      Annotated snippets highlighting key functions and architectural decisions.
-                    </p>
-                  </div>
-
-                  {project.caseStudy.codeSnippets.map((snippet, sIdx) => (
-                    <div key={sIdx} className="snippet-block">
-                      <div className="snippet-block__bar">
-                        <span className="snippet-block__title">{snippet.title}</span>
-                        <span className="snippet-block__lang">{snippet.language}</span>
-                      </div>
-                      <pre className="snippet-block__pre">
-                        <code>{snippet.code}</code>
-                      </pre>
-                      <p className="snippet-block__explanation">
-                        <strong>Explanation:</strong> {snippet.explanation}
-                      </p>
-                    </div>
-                  ))}
-                </section>
-              </ScrollReveal>
-            )}
-          </div>
         )}
 
         {/* Insights & Key Learnings */}
