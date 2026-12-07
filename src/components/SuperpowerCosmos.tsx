@@ -1,8 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { Link } from 'react-router-dom';
 import { useTheme } from '../contexts/ThemeContext';
-import { profile } from '../data/profile';
-import { DigitLab } from './DigitLab';
 import './SuperpowerCosmos.css';
 
 interface DrawnLabelBox {
@@ -757,8 +754,8 @@ export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
     let mode: 'cold' | 'field' | 'page' | 'trans' = 'cold';
     let P = 0, transDir = 1, playing = false;
     let camZoom = 1, coldP = 0;
-    let fieldSel: string | null = null;
-    let focusSet = new Set<number>();
+    let fieldSel: string | null = 'naresh';
+    let focusSet = new Set<number>([idIndex['naresh']]);
     let hoverId: string | null = null;
     let galMode: 'area' | 'node' | null = null;
     let galNode: string | null = null;
@@ -802,8 +799,7 @@ export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
       const depth = Math.max(30.0, CAM_DIST - z2);
       const persp = CAM_DIST / depth;
       const Z = Math.max(0.2, camZoom * userZoom * persp);
-      const screenCenterY = W <= 760 && !galMode && !fieldSel ? H * 0.62 : H / 2;
-      return [W * fieldCX + x1 * SC * Z, screenCenterY - y1 * SC * Z, persp];
+      return [W * fieldCX + x1 * SC * Z, H / 2 - y1 * SC * Z, persp];
     }
 
     // ── Interaction: Pointer, Drag, Click ──
@@ -1036,7 +1032,7 @@ export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
         const col = t.dataset.col || '#FAFAF7';
         const isProjectActive = (fieldSel === 'growth' || fieldSel === 'ml_category' || fieldSel === 'ds_category' || fieldSel === 'web_category' || fieldSel === 'svm_digits' || fieldSel === 'accident_severity' || fieldSel === 'air_quality' || fieldSel === 'dataset_doctor' || fieldSel === 'cosmos_portfolio');
         const isSkillsActive = fieldSel === 'skills_hub';
-        const isNareshActive = fieldSel === 'naresh' || fieldSel === 'about_me' || fieldSel === 'contacto';
+        const isNareshActive = !fieldSel || fieldSel === 'naresh' || fieldSel === 'about_me' || fieldSel === 'contacto';
 
         const isResumeActive = fieldSel === 'resume_hub';
         const isOn = (id === 'naresh' && isNareshActive) ||
@@ -1403,6 +1399,7 @@ export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
         if (coldP >= 1) {
           coldP = 1;
           mode = 'field';
+          setFieldFocus('naresh');
         }
         camZoom = lerp(0.6, 1.0, ease(coldP));
       }
@@ -1413,7 +1410,8 @@ export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
       }
       curBr = 1 + Math.sin(t * 0.5) * 0.02;
 
-      fieldCXt = W > 760 && !galMode && !fieldSel ? 0.63 : 0.5;
+      // Keep 3D cosmos centered and spacious (Option 1: Centered Immersive Glass Card)
+      fieldCXt = 0.5;
       fieldCX += (fieldCXt - fieldCX) * 0.08;
 
       const fieldLike = mode === 'field' || mode === 'cold';
@@ -1737,17 +1735,8 @@ export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
         </filter>
       </svg>
 
-      <header className="cosmos-intro">
-        <p className="cosmos-intro__role">Data science &amp; applied ML</p>
-        <h1>{profile.name}</h1>
-        <p className="cosmos-intro__summary">
-          I build models for handwritten digits, road safety, and air quality.
-        </p>
-        <div className="cosmos-intro__links">
-          <DigitLab />
-          <Link to="/projects">All projects</Link>
-        </div>
-      </header>
+      {/* ── Wordmark & Origin Branding ── */}
+      <div id="wordmark">NARESH KUMAR</div>
 
       <div id="origenmark">
         <svg className="nuc" viewBox="0 0 40 40" fill="none">
