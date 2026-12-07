@@ -687,3 +687,43 @@ body.origen #gallery,body.origen #page{opacity:0!important;transform:translateX(
   background: rgba(8, 7, 16, .35);
   backdrop-filter: none;
 }
+
+.project-browser {
+  margin-block: 16px;
+  padding: 12px;
+  color: var(--ink);
+  border: 1px solid color-mix(in srgb, var(--cc) 55%, transparent);
+  border-radius: 12px;
+}
+
+.project-browser summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.project-browser label,
+.project-browser li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+
+.project-browser label { margin-block: 12px; }
+.project-browser ul { list-style: none; padding: 0; margin: 0; }
+.project-browser li { padding-block: 8px; border-top: 1px solid color-mix(in srgb, var(--ink) 21%, transparent); }
+.project-browser li[hidden] { display: none; }
+.project-browser a { color: inherit; text-underline-offset: 3px; }
+
+.project-browser select,
+.project-browser button {
+  min-height: 36px;
+  max-width: 100%;
+  padding: 4px 9px;
+  color: inherit;
+  font: inherit;
+  background: var(--bg);
+  border: 1px solid color-mix(in srgb, var(--ink) 42%, transparent);
+  border-radius: 6px;
+}
