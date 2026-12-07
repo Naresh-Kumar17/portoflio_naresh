@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useTheme } from '../contexts/ThemeContext';
 import { projects } from '../data/projects';
-import { createFilament, type WorldPoint } from './cosmosFilaments';
+import { createFilament, type WorldPoint, type FilamentOccluder } from './cosmosFilaments';
 import './SuperpowerCosmos.css';
 
 interface DrawnLabelBox {
@@ -665,9 +665,43 @@ export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     const interaction = new AbortController();
     const { signal } = interaction;
-    const filaments = new Map(TRACE_PATH.slice(1).map((id, index) => [
-      id, createFilament(byId[TRACE_PATH[index]], byId[id], COLOR[byId[id].region], index * 1.7),
-    ]));
+    const filaments = E.map(([from, to], i) => {
+      const start = byId[from], end = byId[to];
+      const traceStep = TRACE_PATH.indexOf(to) - 1;
+      return {
+        ...createFilament(start, end, COLOR[start.region], COLOR[end.region], i * 1.73),
+        a: idIndex[from], b: idIndex[to], score: 0,
+        traceStep: traceStep >= 0 && TRACE_PATH[traceStep] === from ? traceStep : -1,
+        pull: { x: 0, y: 0, z: 0 },
+        pullVelocity: { x: 0, y: 0, z: 0 },
+      };
+    });
+    const selectedFilaments = new Int16Array(5);
+    const masks: FilamentOccluder[] = N.map(() => ({ x: 0, y: 0, depth: 1, radius: 0 }));
+    const nodeLight = new Float32Array(N.length);
+    const flashAt = new Float64Array(N.length).fill(-Infinity);
+
+    function pulseNetwork(id: string, time: number) {
+      const queue = [{ index: idIndex[id], depth: 0 }];
+      const seen = new Set([idIndex[id]]);
+      for (const { index, depth } of queue) {
+        const at = time + depth * 0.28;
+        flashAt[index] = at;
+        if (depth === 3) continue;
+        for (const edge of filaments) {
+          const next = edge.a === index ? edge.b : edge.b === index ? edge.a : -1;
+          if (next < 0 || seen.has(next)) continue;
+          seen.add(next);
+          queue.push({ index: next, depth: depth + 1 });
+          if (id !== TRACE_NODE || edge.traceStep < 0) edge.pulse(at, N[index].id);
+        }
+      }
+      if (id === TRACE_NODE) {
+        for (const edge of filaments) {
+          if (edge.traceStep >= 0) edge.pulse(time + edge.traceStep * 0.17, edge.start.id);
+        }
+      }
+    }
 
     if (galleryBackdrop) {
       galleryBackdrop.onclick = (e) => {
@@ -698,8 +732,9 @@ export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
       };
     }
     
-    let W = (c.width = window.innerWidth);
-    let H = (c.height = window.innerHeight);
+    let W = window.innerWidth, H = window.innerHeight;
+    let quality = W <= 760 ? 1 : 2;
+    let frameTime = 1 / 60, qualityTime = 0;
     let SC = 1, LBL = 1;
 
     // Origin center: Centered directly on Naresh at (0, 0)
@@ -708,8 +743,12 @@ export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
     const orgR = 56.0;
 
     function resize() {
-      W = c.width = window.innerWidth;
-      H = c.height = window.innerHeight;
+      W = window.innerWidth;
+      H = window.innerHeight;
+      const ratio = Math.min(window.devicePixelRatio || 1, quality === 2 ? 1.5 : quality === 1 ? 1.25 : 1);
+      c.width = Math.round(W * ratio);
+      c.height = Math.round(H * ratio);
+      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
       const span = W <= 760 ? 1.6 : 2.15;
       SC = Math.min(W, H) / (orgR * span);
       LBL = W <= 760 ? 1.2 : 1;
@@ -775,7 +814,10 @@ export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
     let hoverId: string | null = null;
     let touchPreview = false;
     let openTime = -Infinity;
-    let pointer: { x: number; y: number } | null = null;
+    const pointer = { x: 0, y: 0, vx: 0, vy: 0, at: -Infinity, type: '' };
+    let pointerActive = false;
+    const attractor: WorldPoint = { x: 0, y: 0, z: 0 };
+    let fieldStrength = 0;
     let traceLabel: DrawnLabelBox | undefined;
     let galMode: 'area' | 'node' | null = null;
     let galNode: string | null = null;
@@ -798,44 +840,56 @@ export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
     const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
     const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
-    function proj(wx: number, wy: number, wz: number = 0): [number, number, number] {
-      const x = wx - curCamX, y = wy - curCamY, z = (wz || 0) * 1.3;
-      // Ambient slow yaw + user horizontal rotation (turntable)
-      const totalYaw = curRot + viewRot;
-      const cy = Math.cos(totalYaw), sy = Math.sin(totalYaw);
-      let x1 = x * cy - z * sy;
-      let z1 = x * sy + z * cy;
+    let cy = 1, sy = 0, cp = 1, sp = 0;
+    const cameraDistance = 140;
+    const depthScale = 1.3;
 
-      // Vertical tilt (pitch)
-      const ax = viewTiltX;
-      const cax = Math.cos(ax), sax = Math.sin(ax);
-      let y1 = y * cax - z1 * sax;
-      let z2 = y * sax + z1 * cax;
-
-      x1 *= curBr; y1 *= curBr;
-
-      // Mathematically bounded camera depth (never <= 0, never negative, never crashes)
-      const CAM_DIST = 140.0;
-      const depth = Math.max(30.0, CAM_DIST - z2);
-      const persp = CAM_DIST / depth;
-      const Z = Math.max(0.2, camZoom * userZoom * persp);
-      return [W * fieldCX + x1 * SC * Z, H / 2 - y1 * SC * Z, persp];
+    function proj(wx: number, wy: number, wz = 0, out: [number, number, number] = [0, 0, 0]) {
+      const x = wx - curCamX, y = wy - curCamY, z = wz * depthScale;
+      const x1 = x * cy - z * sy;
+      const z1 = x * sy + z * cy;
+      const y1 = y * cp - z1 * sp;
+      const z2 = y * sp + z1 * cp;
+      const persp = cameraDistance / Math.max(30, cameraDistance - z2);
+      const scale = SC * curBr * Math.max(0.2, camZoom * userZoom * persp);
+      out[0] = W * fieldCX + x1 * scale;
+      out[1] = H / 2 - y1 * scale;
+      out[2] = persp;
+      return out;
     }
 
-    // Unproject displacement on the plane through the endpoint at its current camera depth.
-    function pointerOffset(end: WorldPoint, x: number, y: number, strength: number): WorldPoint {
-      const [sx, sy, persp] = proj(end.x, end.y, end.z);
-      const scale = SC * Math.max(0.2, camZoom * userZoom * persp) * curBr;
-      const dx = (x - sx) / scale;
-      const dy = (sy - y) / scale;
-      const amount = Math.min(strength, 7 / (Math.hypot(dx, dy) || 1));
-      const yaw = curRot + viewRot;
-      const depth = -dy * Math.sin(viewTiltX);
-      return {
-        x: amount * (dx * Math.cos(yaw) + depth * Math.sin(yaw)),
-        y: amount * dy * Math.cos(viewTiltX),
-        z: amount * (-dx * Math.sin(yaw) + depth * Math.cos(yaw)) / 1.3,
-      };
+    const projection: [number, number, number] = [0, 0, 0];
+
+    // Intersect the cursor ray with the camera-facing plane through the original destination.
+    function projectPointer(end: WorldPoint, out: WorldPoint, velocity: WorldPoint, dragDecay: number) {
+      const [sx, screenY, persp] = proj(end.x, end.y, end.z, projection);
+      const scale = SC * curBr * Math.max(0.2, camZoom * userZoom * persp);
+      const dx = (pointer.x - sx) / scale;
+      const dy = (screenY - pointer.y) / scale;
+      const dz = -dy * sp;
+      out.x = end.x + dx * cy + dz * sy;
+      out.y = end.y + dy * cp;
+      out.z = end.z + (-dx * sy + dz * cy) / depthScale;
+      const vx = pointer.vx * dragDecay / scale;
+      const vy = -pointer.vy * dragDecay / scale;
+      velocity.x = vx * cy - vy * sp * sy;
+      velocity.y = vy * cp;
+      velocity.z = (-vx * sy - vy * sp * cy) / depthScale;
+    }
+
+    function trackPointer(e: PointerEvent) {
+      const now = performance.now() / 1000;
+      const elapsed = Math.max(0.008, now - pointer.at);
+      const response = 1 - Math.exp(-elapsed * 24);
+      const vx = pointerActive ? (e.clientX - pointer.x) / elapsed : 0;
+      const vy = pointerActive ? (e.clientY - pointer.y) / elapsed : 0;
+      pointer.vx = lerp(pointer.vx, Math.max(-2400, Math.min(2400, vx)), response);
+      pointer.vy = lerp(pointer.vy, Math.max(-2400, Math.min(2400, vy)), response);
+      pointer.x = e.clientX;
+      pointer.y = e.clientY;
+      pointer.at = now;
+      pointer.type = e.pointerType;
+      pointerActive = true;
     }
 
     // ── Interaction: Pointer, Drag, Click ──
@@ -853,6 +907,7 @@ export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
       didOrbit = false;
       clearHover();
       c.style.cursor = 'grabbing';
+      if (e.pointerType === 'touch' && mode === 'field' && !galMode) trackPointer(e);
       dragStartX = e.clientX;
       dragStartY = e.clientY;
       startRot = viewRot;
@@ -864,16 +919,16 @@ export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
     }, { signal });
 
     window.addEventListener('pointermove', (e: PointerEvent) => {
-      const mouseX = e.clientX, mouseY = e.clientY;
       if (isDragging) {
         if (activePointer !== e.pointerId) return;
-        const dx = (mouseX - dragStartX) / W;
-        const dy = (mouseY - dragStartY) / H;
+        const dx = (e.clientX - dragStartX) / W;
+        const dy = (e.clientY - dragStartY) / H;
         viewRot = startRot + dx * 2.5;
         viewTiltX = Math.max(-0.6, Math.min(0.6, startTilt + dy * 1.8));
-        if (Math.hypot(mouseX - dragStartX, mouseY - dragStartY) >= 8) {
+        if (Math.hypot(e.clientX - dragStartX, e.clientY - dragStartY) >= 8) {
           didOrbit = true;
           touchPreview = false;
+          pointerActive = false;
         }
         return;
       }
@@ -882,11 +937,12 @@ export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
         clearHover();
         return;
       }
-      pointer = { x: mouseX, y: mouseY };
+      trackPointer(e);
     }, { signal });
 
     function clearHover() {
-      pointer = null;
+      pointerActive = false;
+      pointer.vx = pointer.vy = 0;
       hoverId = null;
       hideTip();
       if (!isDragging) c.style.cursor = 'grab';
@@ -904,6 +960,7 @@ export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
       activePointer = null;
       isDragging = false;
       c.style.cursor = 'grab';
+      if (e.pointerType === 'touch' && !didOrbit && pointerActive) trackPointer(e);
       const dist = Math.hypot(e.clientX - dragStartX, e.clientY - dragStartY);
       if (!didOrbit && dist < 8) {
         handleCanvasClick(e.clientX, e.clientY, e.pointerType === 'touch');
@@ -993,6 +1050,7 @@ export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
       touchPreview = false;
       openTime = targetId === TRACE_NODE && !reducedMotion.matches ? performance.now() / 1000 : -Infinity;
 
+      if (!reducedMotion.matches) pulseNetwork(targetId, performance.now() / 1000);
       fieldSel = targetId;
       const i = idIndex[targetId];
       if (i === undefined) return;
@@ -1462,6 +1520,18 @@ export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
       const t = (ts || 0) / 1000;
       const dt = Math.min(0.05, ((ts || 0) - lastTs) / 1000 || 0);
       lastTs = ts || 0;
+      frameTime += (dt - frameTime) * (1 - Math.exp(-dt * 2));
+      qualityTime += dt;
+      if (qualityTime > 2.4) {
+        qualityTime = 0;
+        const ceiling = W <= 760 ? 1 : 2;
+        const next = Math.min(ceiling, frameTime > 0.027 ? Math.max(0, quality - 1)
+          : frameTime < 0.019 ? quality + 1 : quality);
+        if (next !== quality) {
+          quality = next;
+          resize();
+        }
+      }
 
       if (playing) {
         P += (transDir * dt) / 0.85;
@@ -1487,13 +1557,14 @@ export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
       }
 
       // Smooth camera flight towards target (orbit center or visitor star)
-      const easeSpeed = 2.8;
-      curCamX += (targetCamX - curCamX) * Math.min(1, dt * easeSpeed);
-      curCamY += (targetCamY - curCamY) * Math.min(1, dt * easeSpeed);
-      camZoom += (targetCamZoom - camZoom) * Math.min(1, dt * easeSpeed);
+      const reduced = reducedMotion.matches;
+      const flight = reduced ? 1 : 1 - Math.exp(-dt * 2.8);
+      curCamX = lerp(curCamX, targetCamX, flight);
+      curCamY = lerp(curCamY, targetCamY, flight);
+      camZoom = lerp(camZoom, targetCamZoom, flight);
 
       if (mode === 'cold') {
-        coldP += dt / 1.0;
+        coldP += reduced ? 1 : dt;
         if (coldP >= 1) {
           coldP = 1;
           mode = 'field';
@@ -1503,10 +1574,14 @@ export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
       }
 
       // Continuous ambient celestial rotation (keeps gently revolving)
-      if (!isDragging) {
+      if (!isDragging && !reduced) {
         curRot += dt * (userInteracted ? 0.018 : 0.022);
       }
-      curBr = 1 + Math.sin(t * 0.5) * 0.02;
+      curBr = reduced ? 1 : 1 + Math.sin(t * 0.5) * 0.02;
+      cy = Math.cos(curRot + viewRot);
+      sy = Math.sin(curRot + viewRot);
+      cp = Math.cos(viewTiltX);
+      sp = Math.sin(viewTiltX);
 
       // Keep 3D cosmos centered and spacious (Option 1: Centered Immersive Glass Card)
       fieldCXt = 0.5;
@@ -1515,11 +1590,10 @@ export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
       const fieldLike = mode === 'field' || mode === 'cold';
       const eViz = fieldLike ? 0 : ease(P);
       const LITE = document.documentElement.dataset.theme === 'light';
-      const reduced = reducedMotion.matches;
       const traceAvailable = mode === 'field' && !galMode;
       const keyboardTrace = traceAvailable && document.activeElement === traceButton;
       traceButton.hidden = !traceAvailable;
-      if (pointer && traceAvailable) {
+      if (pointerActive && pointer.type !== 'touch' && traceAvailable) {
         const node = hitNode(pointer.x, pointer.y);
         if (hoverId !== (node?.id ?? null)) {
           hoverId = node?.id ?? null;
@@ -1548,6 +1622,63 @@ export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
       tracePreview.hidden = !traceFocused;
       traceOpen.hidden = !touchPreview;
 
+      const hovered = traceFocused ? TRACE_NODE : traceAvailable ? hoverId : null;
+      if (pointer.type === 'touch' && !isDragging && t - pointer.at > 0.44) pointerActive = false;
+      const dragDecay = Math.exp(-Math.max(0, t - pointer.at) * 8);
+      const speed = sat(Math.hypot(pointer.vx, pointer.vy) * dragDecay / 1500);
+      const canCapture = pointerActive && traceAvailable && !reduced && !hovered &&
+        (!isDragging || pointer.type === 'touch' && !didOrbit);
+      const touch = pointer.type === 'touch';
+      const radius = (touch ? 47 : Math.max(78, Math.min(120, Math.min(W, H) * 0.13))) + 20 * speed;
+      const capacity = touch ? 1 : quality + 3;
+      let selectedCount = 0;
+      for (let i = 0; i < filaments.length; i++) {
+        const edge = filaments[i];
+        edge.score = canCapture ? edge.proximity(pointer.x, pointer.y, proj, t, radius) : 0;
+        if (edge.score <= 0.025) continue;
+        let slot = Math.min(selectedCount, capacity - 1);
+        if (selectedCount === capacity && edge.score <= filaments[selectedFilaments[slot]].score) continue;
+        while (slot > 0 && edge.score > filaments[selectedFilaments[slot - 1]].score) {
+          selectedFilaments[slot] = selectedFilaments[slot - 1];
+          slot--;
+        }
+        selectedFilaments[slot] = i;
+        selectedCount = Math.min(selectedCount + 1, capacity);
+      }
+      const first = selectedCount > 0 ? selectedFilaments[0] : -1;
+      for (let i = 0; i < filaments.length; i++) {
+        const edge = filaments[i];
+        let captured = false;
+        for (let slot = 0; slot < selectedCount; slot++) captured ||= selectedFilaments[slot] === i;
+        const related = edge.start.id === hovered || edge.end.id === hovered ||
+          hovered === TRACE_NODE && edge.traceStep >= 0;
+        const highlighted = focusSet.has(edge.a) || focusSet.has(edge.b) || galNode === TRACE_NODE && edge.traceStep >= 0;
+        if (captured) projectPointer(edge.end, edge.pull, edge.pullVelocity, dragDecay);
+        const focus = related ? 1 : hovered ? -0.32 : highlighted ? 0.55 : 0;
+        if (edge.advance(
+          dt, t, captured ? edge.pull : undefined, speed, sat(edge.score), focus, related, reduced,
+          captured ? edge.pullVelocity : undefined,
+        )) {
+          flashAt[edge.b] = t;
+          for (const neighbor of filaments) {
+            if (neighbor !== edge && (neighbor.a === edge.b || neighbor.b === edge.b)) {
+              neighbor.pulse(t + 0.05, edge.end.id);
+            }
+          }
+        }
+      }
+
+      const fieldCenter = first >= 0 ? filaments[first].pull : hovered ? byId[hovered] : undefined;
+      if (fieldCenter && !reduced) {
+        const follow = fieldStrength < 0.015 ? 1 : 1 - Math.exp(-dt * 13);
+        attractor.x = lerp(attractor.x, fieldCenter.x, follow);
+        attractor.y = lerp(attractor.y, fieldCenter.y, follow);
+        attractor.z = lerp(attractor.z, fieldCenter.z, follow);
+      }
+      const fieldTarget = first >= 0 ? 0.29 + speed * 0.53 : hovered && !reduced ? 0.34 : 0;
+      fieldStrength = reduced ? 0 : lerp(fieldStrength, fieldTarget, 1 - Math.exp(-dt * 8));
+      const ambientTime = reduced ? 0 : t;
+
       // 1. Background fill
       ctx.globalCompositeOperation = 'source-over';
       ctx.fillStyle = LITE ? '#EFE7D4' : '#100E1A';
@@ -1557,7 +1688,7 @@ export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
       ctx.globalCompositeOperation = LITE ? 'source-over' : 'lighter';
       const bgA = curRot * 0.0105, cb = Math.cos(bgA), sb = Math.sin(bgA);
       for (const s of stars) {
-        const a = (0.16 + s.b * 0.74) * (0.55 + 0.45 * Math.sin(t * 0.6 + s.tw)) * (1 - eViz * 0.4);
+        const a = (0.16 + s.b * 0.74) * (0.55 + 0.45 * Math.sin(ambientTime * 0.6 + s.tw)) * (1 - eViz * 0.4);
         const sz = s.b > 0.55 ? 2.2 : (s.b > 0.25 ? 1.5 : 1);
         const dx = s.x - 0.5, dy = s.y - 0.5;
         const rx = dx * cb - dy * sb + 0.5, ry = dx * sb + dy * cb + 0.5;
@@ -1567,10 +1698,21 @@ export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
 
       // 3. Volumetric Nebula Haze
       if (eViz < 0.98) {
-        for (const p of haze) {
-          const pr = proj(p.x, p.y, p.z);
+        const stride = quality === 0 ? 2 : 1;
+        for (let i = 0; i < haze.length; i += stride) {
+          const p = haze[i];
+          let displacement = 0;
+          if (fieldStrength > 0.01) {
+            const distance = Math.hypot(attractor.x - p.x, attractor.y - p.y, attractor.z - p.z);
+            displacement = sat(1 - distance / 10) ** 2 * fieldStrength * 0.39;
+          }
+          const pr = displacement ? proj(
+            lerp(p.x, attractor.x, displacement),
+            lerp(p.y, attractor.y, displacement),
+            lerp(p.z, attractor.z, displacement), projection,
+          ) : proj(p.x, p.y, p.z, projection);
           const X = pr[0], Y = pr[1];
-          const tw = 0.6 + 0.4 * Math.sin(t * p.sp + p.ph);
+          const tw = 0.6 + 0.4 * Math.sin(ambientTime * p.sp + p.ph);
           const a = (0.04 + p.b * 0.35) * tw * (1 - eViz);
           if (a <= 0.005) continue;
           ctx.fillStyle = LITE ? `rgba(70,75,95,${a * 0.7})` : `rgba(155,143,255,${a})`;
@@ -1580,69 +1722,35 @@ export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
         }
       }
 
-      // 4. Edges, curved photons and project traces
-      ctx.globalCompositeOperation = LITE ? 'source-over' : 'lighter';
-      for (const e of E) {
-        const filament = filaments.get(e[1]);
-        if (filament && TRACE_PATH[TRACE_PATH.indexOf(e[1]) - 1] === e[0]) {
-          let target: WorldPoint | undefined;
-          if (!reduced && pointer && traceAvailable && !traceFocused) {
-            const radius = 48;
-            const distance = filament.distanceTo(pointer.x, pointer.y, proj);
-            if (distance < radius) {
-              const strength = 1 - distance / radius;
-              target = pointerOffset(filament.end, pointer.x, pointer.y, strength * strength * 0.85);
-            }
-          }
-          const delay = (TRACE_PATH.indexOf(e[1]) - 1) * 0.17;
-          filament.draw(ctx, proj, {
-            time: t, dt, target, focused: traceFocused || opening || galNode === TRACE_NODE,
-            light: LITE, reduced, openPulse: opening ? (t - openTime - delay) / 0.41 : undefined,
-          });
-          continue;
-        }
-        const a = idIndex[e[0]], b = idIndex[e[1]];
-        if (a === undefined || b === undefined) continue;
-        const na = N[a] as any, nb = N[b] as any;
-        const [x1, y1] = proj(na.x, na.y, na.z || 0);
-        const [x2, y2] = proj(nb.x, nb.y, nb.z || 0);
-
-        const isFocus = focusSet.has(a) || focusSet.has(b);
-        const alpha = isFocus ? 0.8 : (focusSet.size ? 0.15 : 0.4);
-        const col = COLOR[na.region] || '#9B8FFF';
-
-        // Draw curved bezier line with travelling photons
-        const mx = (x1 + x2) / 2, my = (y1 + y2) / 2 - Math.hypot(x2 - x1, y2 - y1) * 0.12;
-        ctx.strokeStyle = LITE ? `rgba(36,40,54,${alpha * 0.62})` : `rgba(220,228,245,${alpha * 0.45})`;
-        ctx.lineWidth = isFocus ? 1.5 : 1;
+      // Paint opaque cores first so filaments in front can cross them and rear samples are masked.
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.fillStyle = LITE ? '#FAF7EE' : '#100E1A';
+      for (let i = 0; i < N.length; i++) {
+        const n = N[i];
+        const mask = masks[i];
+        const [x, y, depth] = proj(n.x, n.y, n.z, projection);
+        mask.x = x;
+        mask.y = y;
+        mask.depth = depth;
+        mask.radius = Math.max(4, n.r * 18 * camZoom * userZoom * depth);
         ctx.beginPath();
-        ctx.moveTo(x1, y1);
-        ctx.quadraticCurveTo(mx, my, x2, y2);
-        ctx.stroke();
-        if (reduced) continue;
-
-        // Travelling photon dots
-        const nd = isFocus ? 3 : 1;
-        const A = col.match(/\w\w/g)!.map((h) => parseInt(h, 16));
-        for (let i = 0; i < nd; i++) {
-          const u = (t * 0.25 + i / nd) % 1;
-          const ix = (1 - u) * (1 - u) * x1 + 2 * (1 - u) * u * mx + u * u * x2;
-          const iy = (1 - u) * (1 - u) * y1 + 2 * (1 - u) * u * my + u * u * y2;
-          ctx.fillStyle = `rgba(${A[0]},${A[1]},${A[2]},${alpha})`;
-          ctx.beginPath();
-          ctx.arc(ix, iy, 1.8, 0, 6.283);
-          ctx.fill();
-        }
+        ctx.arc(x, y, mask.radius, 0, Math.PI * 2);
+        ctx.fill();
       }
 
+      ctx.save();
+      ctx.globalCompositeOperation = LITE ? 'source-over' : 'lighter';
+      for (const edge of filaments) {
+        edge.draw(ctx, proj, masks, t, quality, LITE, reduced, 1 - eViz * 0.76);
+      }
+      ctx.restore();
 
       // 5. Draw Nodes & Labels with dynamic collision avoidance
       const HUB_IDS = new Set(Object.values(REGION_TO_HUB));
       const drawnLabels: DrawnLabelBox[] = [];
       for (let i = 0; i < N.length; i++) {
         const n = N[i] as any;
-        const [sx, sy, persp] = proj(n.x, n.y, n.z);
-        const R = Math.max(4, n.r * 18 * camZoom * userZoom * persp);
+        const { x: sx, y: sy, radius: R } = masks[i];
         const col = COLOR[n.region];
         const isHover = hoverId === n.id || (n.id === TRACE_NODE && traceFocused);
         const isSel = fieldSel === n.id;
@@ -1651,13 +1759,17 @@ export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
 
         const A = col.match(/\w\w/g)!.map((h) => parseInt(h, 16));
 
+        const flash = !reduced && t >= flashAt[i] ? sat(1 - (t - flashAt[i]) / 0.56) : 0;
+        nodeLight[i] = lerp(nodeLight[i], Math.max(flash, isHover ? 0.75 : 0), reduced ? 1 : 1 - Math.exp(-dt * 12));
+        const charge = nodeLight[i];
+
         // Draw quantum particle cluster around node
         for (const p of n.cl) {
-          const rad = p.rr * R;
+          const rad = p.rr * R * (reduced ? 1 : 1 - charge * 0.13);
           const x = sx + Math.cos(p.a) * rad;
           const y = sy + Math.sin(p.a) * rad * 0.92;
-          const tw = 0.62 + 0.38 * Math.sin(t * p.sp + p.ph);
-          const a = (0.05 + p.b * 0.55) * tw * alpha;
+          const tw = 0.62 + 0.38 * Math.sin(ambientTime * p.sp + p.ph);
+          const a = (0.05 + p.b * 0.55) * tw * alpha * (1 + charge * 0.19);
           ctx.fillStyle = `rgba(${A[0]},${A[1]},${A[2]},${a})`;
           ctx.beginPath();
           ctx.arc(x, y, p.sz, 0, 6.283);
@@ -1668,11 +1780,19 @@ export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
         ctx.globalCompositeOperation = 'source-over';
         ctx.beginPath();
         ctx.arc(sx, sy, R, 0, 6.283);
-        ctx.fillStyle = LITE ? '#FAF7EE' : '#100E1A';
-        ctx.fill();
         ctx.lineWidth = isSel || isHover ? 2.5 : 1.5;
         ctx.strokeStyle = col;
         ctx.stroke();
+
+        if (charge > 0.025) {
+          ctx.save();
+          ctx.globalAlpha = charge * 0.29;
+          ctx.lineWidth = 0.65;
+          ctx.beginPath();
+          ctx.arc(sx, sy, R + 2 + (1 - charge) * 4, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
 
         // Glowing center dot
         ctx.beginPath();
@@ -1813,7 +1933,7 @@ export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
       }
 
       // 6. Draw Minimap Radar (#mini)
-      drawMinimap(t);
+      drawMinimap(ambientTime);
       // ── DOM sync for #page, #gallery, #pagetop ──
       const isPage = (mode === 'trans' || mode === 'page');
       const pop = isPage ? sat((P - 0.25) / 0.55) : 0;
