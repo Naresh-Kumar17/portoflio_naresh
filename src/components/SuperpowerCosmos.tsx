@@ -393,8 +393,8 @@ const COLOR: Record<string, string> = {
 
 const TRACE_NODE = 'air_quality';
 const TRACE_PROJECT = projects.find(({ id }) => id === 'air-quality-forecasting')!;
-const TRACE_ROUTE = '/projects/' + TRACE_PROJECT.id;
 const TRACE_PATH = ['growth', 'ds_category', TRACE_NODE];
+const NODE_LAYOUT_KEY = 'cosmos-node-layout-v1';
 
 const RLAB: Record<string, string> = {
   entry: 'Naresh',
@@ -628,7 +628,21 @@ export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
     const root = containerRef.current;
     if (!root) return;
 
-    const N = NARESH_DB.N;
+    const N = NARESH_DB.N.map(node => ({ ...node }));
+    const customLayout: Record<string, WorldPoint> = {};
+    try {
+      const stored = JSON.parse(localStorage.getItem(NODE_LAYOUT_KEY) ?? '{}');
+      for (const node of N) {
+        const point = stored?.[node.id];
+        if (Number.isFinite(point?.x) && Number.isFinite(point?.y) && Number.isFinite(point?.z)) {
+          const { x, y, z } = point as WorldPoint;
+          customLayout[node.id] = { x, y, z };
+          Object.assign(node, customLayout[node.id]);
+        }
+      }
+    } catch {
+      // Storage may be unavailable. The map still supports rearrangement for this visit.
+    }
     const E = NARESH_DB.E;
     const idIndex: Record<string, number> = Object.fromEntries(N.map((n: any, i: number) => [n.id, i]));
     const byId: Record<string, any> = Object.fromEntries(N.map((n: any) => [n.id, n]));
@@ -657,6 +671,7 @@ export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
     const spacer = root.querySelector('#spacer') as HTMLElement;
     const topEl = root.querySelector('#pagetop') as HTMLElement;
     const resetOrbitBtn = root.querySelector('#reset-orbit') as HTMLElement;
+    const resetLayoutBtn = root.querySelector<HTMLButtonElement>('#reset-layout')!;
     const zoomInBtn = root.querySelector('#zoom-in') as HTMLElement;
     const zoomOutBtn = root.querySelector('#zoom-out') as HTMLElement;
     const traceButton = root.querySelector<HTMLButtonElement>('.trace-node')!;
@@ -717,6 +732,15 @@ export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
         goHome();
       };
     }
+    resetLayoutBtn.addEventListener('click', () => {
+      N.forEach((node, index) => {
+        const { x, y, z } = NARESH_DB.N[index];
+        Object.assign(node, { x, y, z });
+        delete customLayout[node.id];
+      });
+      saveLayout();
+      goHome();
+    }, { signal });
     if (zoomInBtn) {
       zoomInBtn.onclick = (e) => {
         e.stopPropagation();
@@ -774,12 +798,10 @@ export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
     for (let i = 0; i < 1500; i++) {
       const e = E[(Math.random() * E.length) | 0];
       const a = idIndex[e[0]], b = idIndex[e[1]];
-      const na = N[a] as any, nb = N[b] as any;
       const u = Math.random();
       haze.push({
-        x: na.x + (nb.x - na.x) * u + gauss() * 0.5,
-        y: na.y + (nb.y - na.y) * u + gauss() * 0.5,
-        z: (na.z || 0) + ((nb.z || 0) - (na.z || 0)) * u,
+        a: N[a], bNode: N[b], u,
+        offsetX: gauss() * 0.5, offsetY: gauss() * 0.5,
         b: Math.pow(Math.random(), 2.4) * 0.6,
         ph: Math.random() * 6.283,
         sp: 0.2 + Math.random() * 0.5,
@@ -860,16 +882,21 @@ export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
 
     const projection: [number, number, number] = [0, 0, 0];
 
-    // Intersect the cursor ray with the camera-facing plane through the original destination.
-    function projectPointer(end: WorldPoint, out: WorldPoint, velocity: WorldPoint, dragDecay: number) {
-      const [sx, screenY, persp] = proj(end.x, end.y, end.z, projection);
+    // Intersect a screen ray with the camera-facing plane through the reference point.
+    function screenToWorld(reference: WorldPoint, x: number, y: number, out: WorldPoint) {
+      const [sx, screenY, persp] = proj(reference.x, reference.y, reference.z, projection);
       const scale = SC * curBr * Math.max(0.2, camZoom * userZoom * persp);
-      const dx = (pointer.x - sx) / scale;
-      const dy = (screenY - pointer.y) / scale;
+      const dx = (x - sx) / scale;
+      const dy = (screenY - y) / scale;
       const dz = -dy * sp;
-      out.x = end.x + dx * cy + dz * sy;
-      out.y = end.y + dy * cp;
-      out.z = end.z + (-dx * sy + dz * cy) / depthScale;
+      out.x = reference.x + dx * cy + dz * sy;
+      out.y = reference.y + dy * cp;
+      out.z = reference.z + (-dx * sy + dz * cy) / depthScale;
+      return scale;
+    }
+
+    function projectPointer(end: WorldPoint, out: WorldPoint, velocity: WorldPoint, dragDecay: number) {
+      const scale = screenToWorld(end, pointer.x, pointer.y, out);
       const vx = pointer.vx * dragDecay / scale;
       const vy = -pointer.vy * dragDecay / scale;
       velocity.x = vx * cy - vy * sp * sy;
@@ -896,7 +923,34 @@ export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
     let isDragging = false, dragStartX = 0, dragStartY = 0;
     let startRot = 0, startTilt = 0;
     let activePointer: number | null = null;
-    let didOrbit = false;
+    let didDrag = false;
+    let dragNode: (typeof N)[number] | undefined;
+    const dragOrigin: WorldPoint = { x: 0, y: 0, z: 0 };
+    let grabOffsetX = 0, grabOffsetY = 0;
+
+    function saveLayout() {
+      try {
+        if (Object.keys(customLayout).length) localStorage.setItem(NODE_LAYOUT_KEY, JSON.stringify(customLayout));
+        else localStorage.removeItem(NODE_LAYOUT_KEY);
+      } catch {
+        // Keep this visit's layout when storage is unavailable.
+      }
+    }
+
+    function finishDrag(save: boolean) {
+      if (dragNode && didDrag) {
+        if (save) {
+          const { id, x, y, z } = dragNode;
+          customLayout[id] = { x, y, z };
+          saveLayout();
+        } else {
+          Object.assign(dragNode, dragOrigin);
+        }
+      }
+      dragNode = undefined;
+      activePointer = null;
+      isDragging = false;
+    }
 
     c.style.cursor = 'grab';
 
@@ -904,7 +958,15 @@ export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
       if (activePointer !== null || e.button !== 0) return;
       activePointer = e.pointerId;
       isDragging = true;
-      didOrbit = false;
+      didDrag = false;
+      dragNode = mode === 'field' && !galMode ? hitNode(e.clientX, e.clientY, true) : undefined;
+      if (dragNode) {
+        const { x, y, z } = dragNode;
+        Object.assign(dragOrigin, { x, y, z });
+        const [sx, sy] = proj(x, y, z, projection);
+        grabOffsetX = sx - e.clientX;
+        grabOffsetY = sy - e.clientY;
+      }
       clearHover();
       c.style.cursor = 'grabbing';
       if (e.pointerType === 'touch' && mode === 'field' && !galMode) trackPointer(e);
@@ -921,14 +983,22 @@ export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
     window.addEventListener('pointermove', (e: PointerEvent) => {
       if (isDragging) {
         if (activePointer !== e.pointerId) return;
-        const dx = (e.clientX - dragStartX) / W;
-        const dy = (e.clientY - dragStartY) / H;
-        viewRot = startRot + dx * 2.5;
-        viewTiltX = Math.max(-0.6, Math.min(0.6, startTilt + dy * 1.8));
-        if (Math.hypot(e.clientX - dragStartX, e.clientY - dragStartY) >= 8) {
-          didOrbit = true;
-          touchPreview = false;
-          pointerActive = false;
+        const dx = e.clientX - dragStartX;
+        const dy = e.clientY - dragStartY;
+        if (!didDrag && Math.hypot(dx, dy) < 8) return;
+        didDrag = true;
+        touchPreview = false;
+        pointerActive = false;
+        if (dragNode) {
+          screenToWorld(
+            dragOrigin,
+            Math.max(24, Math.min(W - 24, e.clientX + grabOffsetX)),
+            Math.max(24, Math.min(H - 24, e.clientY + grabOffsetY)),
+            dragNode,
+          );
+        } else {
+          viewRot = startRot + dx / W * 2.5;
+          viewTiltX = Math.max(-0.6, Math.min(0.6, startTilt + dy / H * 1.8));
         }
         return;
       }
@@ -950,30 +1020,28 @@ export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
 
     c.addEventListener('pointerleave', clearHover, { signal });
     window.addEventListener('blur', () => {
-      activePointer = null;
-      isDragging = false;
+      finishDrag(false);
       clearHover();
     }, { signal });
 
     window.addEventListener('pointerup', (e: PointerEvent) => {
       if (activePointer !== e.pointerId) return;
-      activePointer = null;
-      isDragging = false;
+      finishDrag(true);
       c.style.cursor = 'grab';
-      if (e.pointerType === 'touch' && !didOrbit && pointerActive) trackPointer(e);
+      if (e.pointerType === 'touch' && !didDrag && pointerActive) trackPointer(e);
       const dist = Math.hypot(e.clientX - dragStartX, e.clientY - dragStartY);
-      if (!didOrbit && dist < 8) {
+      if (!didDrag && dist < 8) {
         handleCanvasClick(e.clientX, e.clientY, e.pointerType === 'touch');
       }
     }, { signal });
 
     function cancelDrag(e: PointerEvent) {
       if (activePointer !== e.pointerId) return;
-      activePointer = null;
-      isDragging = false;
+      finishDrag(false);
       clearHover();
     }
     c.addEventListener('pointercancel', cancelDrag, { signal });
+    c.addEventListener('lostpointercapture', cancelDrag, { signal });
 
     c.addEventListener('wheel', (e: WheelEvent) => {
       e.preventDefault();
@@ -982,16 +1050,17 @@ export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
       userZoom = Math.max(0.6, Math.min(2.8, userZoom * delta));
     }, { passive: false, signal });
 
-    function hitNode(x: number, y: number) {
-      if (traceLabel && x >= traceLabel.x1 && x <= traceLabel.x2 && y >= traceLabel.y1 && y <= traceLabel.y2) {
+    function hitNode(x: number, y: number, direct = false) {
+      if (!direct && traceLabel && x >= traceLabel.x1 && x <= traceLabel.x2 && y >= traceLabel.y1 && y <= traceLabel.y2) {
         return byId[TRACE_NODE];
       }
       let closest: (typeof N)[number] | undefined;
       let best = Infinity;
       for (const node of N) {
-        const [sx, sy] = proj(node.x, node.y, node.z);
+        const [sx, sy, depth] = proj(node.x, node.y, node.z);
         const distance = Math.hypot(x - sx, y - sy);
-        if (distance <= Math.max(32, node.r * 22 * userZoom) && distance < best) {
+        const radius = direct ? Math.max(14, node.r * 18 * camZoom * userZoom * depth) : Math.max(32, node.r * 22 * userZoom);
+        if (distance <= radius && distance < best) {
           closest = node;
           best = distance;
         }
@@ -1069,7 +1138,7 @@ export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
       setTabsOn();
       renderGallery();
       if (targetId === TRACE_NODE && (keyboardTrace || previewAction)) {
-        galleryEl.querySelector<HTMLElement>('.trace-case-study')?.focus({ preventScroll: true });
+        galleryEl.querySelector<HTMLElement>('#gallery-close-btn')?.focus({ preventScroll: true });
       }
     }
 
@@ -1486,14 +1555,6 @@ export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
         closeBtn.onclick = () => goHome();
       }
 
-      if (n.id === TRACE_NODE) {
-        const caseStudy = document.createElement('a');
-        caseStudy.className = 'trace-case-study genter';
-        caseStudy.href = TRACE_ROUTE;
-        caseStudy.textContent = 'Read the case study →';
-        galleryEl.querySelector('.gdesc')?.after(caseStudy);
-      }
-
       galleryEl.querySelectorAll('[data-go]').forEach((card: any) => {
         card.onclick = () => {
           const target = card.dataset.go;
@@ -1627,13 +1688,14 @@ export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
       const dragDecay = Math.exp(-Math.max(0, t - pointer.at) * 8);
       const speed = sat(Math.hypot(pointer.vx, pointer.vy) * dragDecay / 1500);
       const canCapture = pointerActive && traceAvailable && !reduced && !hovered &&
-        (!isDragging || pointer.type === 'touch' && !didOrbit);
+        (!isDragging || pointer.type === 'touch' && !didDrag);
       const touch = pointer.type === 'touch';
       const radius = (touch ? 47 : Math.max(78, Math.min(120, Math.min(W, H) * 0.13))) + 20 * speed;
       const capacity = touch ? 1 : quality + 3;
       let selectedCount = 0;
       for (let i = 0; i < filaments.length; i++) {
         const edge = filaments[i];
+        edge.updateAnchors();
         edge.score = canCapture ? edge.proximity(pointer.x, pointer.y, proj, t, radius) : 0;
         if (edge.score <= 0.025) continue;
         let slot = Math.min(selectedCount, capacity - 1);
@@ -1701,16 +1763,19 @@ export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
         const stride = quality === 0 ? 2 : 1;
         for (let i = 0; i < haze.length; i += stride) {
           const p = haze[i];
+          const x = lerp(p.a.x, p.bNode.x, p.u) + p.offsetX;
+          const y = lerp(p.a.y, p.bNode.y, p.u) + p.offsetY;
+          const z = lerp(p.a.z, p.bNode.z, p.u);
           let displacement = 0;
           if (fieldStrength > 0.01) {
-            const distance = Math.hypot(attractor.x - p.x, attractor.y - p.y, attractor.z - p.z);
+            const distance = Math.hypot(attractor.x - x, attractor.y - y, attractor.z - z);
             displacement = sat(1 - distance / 10) ** 2 * fieldStrength * 0.39;
           }
           const pr = displacement ? proj(
-            lerp(p.x, attractor.x, displacement),
-            lerp(p.y, attractor.y, displacement),
-            lerp(p.z, attractor.z, displacement), projection,
-          ) : proj(p.x, p.y, p.z, projection);
+            lerp(x, attractor.x, displacement),
+            lerp(y, attractor.y, displacement),
+            lerp(z, attractor.z, displacement), projection,
+          ) : proj(x, y, z, projection);
           const X = pr[0], Y = pr[1];
           const tw = 0.6 + 0.4 * Math.sin(ambientTime * p.sp + p.ph);
           const a = (0.04 + p.b * 0.35) * tw * (1 - eViz);
@@ -2088,7 +2153,9 @@ export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
       {/* ── Interactive HUD Controls (Easy to Use) ── */}
       <div className="cosmos-hud">
         <div className="hud-hint">
-          <span>Drag to orbit</span>
+          <span>Drag nodes to arrange</span>
+          <span className="dot">·</span>
+          <span>Drag space to orbit</span>
           <span className="dot">·</span>
           <span>Scroll to zoom</span>
           <span className="dot">·</span>
@@ -2097,6 +2164,9 @@ export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
         <div className="hud-actions">
           <button id="reset-orbit" type="button" title="Center View" aria-label="Center View">
             ⟲ Center
+          </button>
+          <button id="reset-layout" type="button" title="Restore original node positions">
+            Reset layout
           </button>
           <button id="zoom-in" type="button" title="Zoom In" aria-label="Zoom In">
             +

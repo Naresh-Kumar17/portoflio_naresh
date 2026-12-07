@@ -683,12 +683,6 @@ body.origen #gallery,body.origen #page{opacity:0!important;transform:translateX(
   }
 }
 
-.trace-case-study {
-  align-self: flex-start;
-  margin: 10px 0;
-  text-decoration: none;
-}
-
 .gallery-backdrop.trace-opening {
   background: rgba(8, 7, 16, .35);
   backdrop-filter: none;

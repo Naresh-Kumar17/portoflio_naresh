@@ -37,12 +37,7 @@ export function createFilament(
   const damping = 20 + Math.cos(phase) * 1.4;
   const decay = damping / 2;
   const frequency = Math.sqrt(stiffness - decay * decay);
-  const base = { x: end.x - start.x, y: end.y - start.y, z: end.z - start.z };
-  const length = Math.hypot(base.x, base.y, base.z);
-  const horizontal = Math.hypot(base.x, base.y) || 1;
-  const nx = -base.y / horizontal;
-  const ny = base.x / horizontal;
-  const bow = clamp(length * 0.09, 0.8, 2.4);
+  let nx = 0, ny = 0, bow = 0;
   const strandColor = (fiber: number) => fiber % 2 === 0 ? destinationColor : sourceColor;
   const a: ScreenPoint = [0, 0, 0];
   const b: ScreenPoint = [0, 0, 0];
@@ -56,6 +51,22 @@ export function createFilament(
   let pulseAt = -Infinity;
   let pulseDirection = 1;
   let launchAt = -Infinity;
+
+  function updateAnchors() {
+    const x = end.x - start.x;
+    const y = end.y - start.y;
+    const horizontal = Math.hypot(x, y) || 1;
+    nx = -y / horizontal;
+    ny = x / horizontal;
+    bow = clamp(Math.hypot(x, y, end.z - start.z) * 0.09, 0.8, 2.4);
+    if (state === 'attached') {
+      for (const axis of axes) {
+        position[axis] = end[axis];
+        velocity[axis] = 0;
+      }
+    }
+  }
+  updateAnchors();
 
   function waveAt(time: number) {
     const progress = (time - pulseAt) / 0.55;
@@ -273,5 +284,5 @@ export function createFilament(
     if (moving) spark(1, 0, 0.12 + activity * 0.42, 1.28);
   }
 
-  return { start, end, proximity, advance, draw, pulse };
+  return { start, end, updateAnchors, proximity, advance, draw, pulse };
 }
