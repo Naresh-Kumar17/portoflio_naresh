@@ -1,0 +1,74 @@
+.dataset-doctor-demo {
+  display: grid;
+  gap: 12px;
+  background: color-mix(in srgb, var(--cc) 8%, transparent);
+}
+
+.dataset-doctor-demo__views {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.dataset-doctor-demo__views button {
+  padding: 6px 12px;
+  border: 1px solid color-mix(in srgb, var(--ink) 30%, transparent);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.dataset-doctor-demo__views button[aria-pressed="true"] {
+  border-color: var(--cc);
+  background: color-mix(in srgb, var(--cc) 18%, transparent);
+}
+
+.dataset-doctor-demo__views button:focus-visible {
+  outline: 2px solid var(--cc);
+  outline-offset: 2px;
+}
+
+.dataset-doctor-demo table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.dataset-doctor-demo caption,
+.dataset-doctor-demo th,
+.dataset-doctor-demo td {
+  text-align: start;
+}
+
+.dataset-doctor-demo caption {
+  margin-bottom: 4px;
+  color: var(--ink);
+  font-size: 12px;
+}
+
+.dataset-doctor-demo th,
+.dataset-doctor-demo td {
+  padding: 5px 7px;
+  border-bottom: 1px solid color-mix(in srgb, var(--ink) 18%, transparent);
+}
+
+.dataset-doctor-demo td span {
+  display: inline-block;
+  margin-inline-start: 8px;
+  font-size: 11px;
+}
+
+.dataset-doctor-demo td.is-flagged {
+  background: color-mix(in srgb, #f59e0b 20%, transparent);
+  color: var(--ink);
+}
+
+.dataset-doctor-demo td.is-repaired {
+  background: color-mix(in srgb, #22c55e 20%, transparent);
+  color: var(--ink);
+}
+
+.dataset-doctor-demo__result {
+  min-height: 3.2em;
+}

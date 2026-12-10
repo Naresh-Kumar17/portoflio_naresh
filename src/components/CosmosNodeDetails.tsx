@@ -3,6 +3,7 @@ import { profile } from '../data/profile';
 import { getRelatedProjects, type Project } from '../data/projects';
 import { skillCategories } from '../data/skills';
 import { DataVisualizer } from './DataVisualizer';
+import { DatasetDoctorDemo } from './DatasetDoctorDemo';
 
 interface CosmosNodeDetailsProps {
   nodeId: string;
@@ -21,6 +22,7 @@ export function CosmosNodeDetails({ nodeId, project, onSelectProject, onShowResu
           {project.technologies.map((technology) => <li key={technology}>{technology}</li>)}
         </ul>
         {project.demo && <a href={project.demo} target="_blank" rel="noopener noreferrer">Open live demo ↗</a>}
+        {project.id === 'dataset-doctor' && <DatasetDoctorDemo />}
         {project.insights?.length ? (
           <section>
             <h2>Key findings</h2>
@@ -33,7 +35,7 @@ export function CosmosNodeDetails({ nodeId, project, onSelectProject, onShowResu
             <ul>{project.learnings.map((learning) => <li key={learning}>{learning}</li>)}</ul>
           </section>
         ) : null}
-        {project.category !== 'machine-learning' && (
+        {project.id !== 'dataset-doctor' && project.category !== 'machine-learning' && (
           <details>
             <summary>Interactive data sandbox</summary>
             <DataVisualizer />
