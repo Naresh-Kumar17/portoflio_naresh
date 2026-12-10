@@ -5,6 +5,7 @@ import { skillCategories } from '../data/skills';
 import { DataVisualizer } from './DataVisualizer';
 import { DatasetDoctorDemo } from './DatasetDoctorDemo';
 import { DigitDrawingDemo } from './DigitDrawingDemo';
+import { AirQualityForecastDemo } from './AirQualityForecastDemo';
 
 interface CosmosNodeDetailsProps {
   nodeId: string;
@@ -25,6 +26,7 @@ export function CosmosNodeDetails({ nodeId, project, onSelectProject, onShowResu
         {project.demo && <a href={project.demo} target="_blank" rel="noopener noreferrer">Open live demo ↗</a>}
         {project.id === 'dataset-doctor' && <DatasetDoctorDemo />}
         {project.id === 'svm-handwritten-digits' && <DigitDrawingDemo />}
+        {project.id === 'air-quality-forecasting' && <AirQualityForecastDemo />}
         {project.insights?.length ? (
           <section>
             <h2>Key findings</h2>
@@ -37,7 +39,7 @@ export function CosmosNodeDetails({ nodeId, project, onSelectProject, onShowResu
             <ul>{project.learnings.map((learning) => <li key={learning}>{learning}</li>)}</ul>
           </section>
         ) : null}
-        {project.id !== 'dataset-doctor' && project.category !== 'machine-learning' && (
+        {project.id !== 'dataset-doctor' && project.id !== 'air-quality-forecasting' && project.category !== 'machine-learning' && (
           <details>
             <summary>Interactive data sandbox</summary>
             <DataVisualizer />

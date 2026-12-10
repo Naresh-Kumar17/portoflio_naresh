@@ -1,0 +1,132 @@
+.air-forecast {
+  --air-actual: #2dd4bf;
+  --air-prediction: #ffbd6b;
+  display: grid;
+  gap: 12px;
+  background: color-mix(in srgb, var(--cc) 8%, transparent);
+}
+
+[data-theme="light"] .air-forecast {
+  --air-actual: #087f73;
+  --air-prediction: #a34d0a;
+}
+
+.air-forecast__toolbar,
+.air-forecast__windows,
+.air-forecast figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.air-forecast__toolbar {
+  justify-content: space-between;
+}
+
+.air-forecast__windows button {
+  padding: 5px 11px;
+  color: var(--ink);
+  border: 1px solid color-mix(in srgb, var(--ink) 30%, transparent);
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.air-forecast__windows button[aria-pressed="true"] {
+  border-color: var(--air-actual);
+  background: color-mix(in srgb, var(--air-actual) 16%, transparent);
+}
+
+.air-forecast__windows button:focus-visible {
+  outline: 2px solid var(--air-actual);
+  outline-offset: 2px;
+}
+
+.air-forecast__toolbar p,
+.air-forecast figcaption,
+.air-forecast__source {
+  font-size: 12px;
+}
+
+.air-forecast figure {
+  margin: 0;
+}
+
+.air-forecast__key {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.air-forecast__key::before {
+  content: "";
+  width: 16px;
+  border-top: 2px solid var(--air-actual);
+}
+
+.air-forecast__key--prediction::before {
+  border-top: 2px dashed var(--air-prediction);
+}
+
+.air-forecast svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  color: var(--ink2);
+  cursor: crosshair;
+}
+
+.air-forecast__axis {
+  fill: currentColor;
+  font: 10px var(--mono);
+}
+
+.air-forecast__axis line,
+.air-forecast__crosshair {
+  stroke: color-mix(in srgb, var(--ink) 20%, transparent);
+  vector-effect: non-scaling-stroke;
+}
+
+.air-forecast__crosshair {
+  stroke: color-mix(in srgb, var(--ink) 50%, transparent);
+}
+
+.air-forecast__line {
+  fill: none;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.air-forecast__line--actual { stroke: var(--air-actual); }
+.air-forecast__line--prediction { stroke: var(--air-prediction); stroke-dasharray: 5 4; }
+.air-forecast__dot--actual { fill: var(--air-actual); }
+.air-forecast__dot--prediction { fill: var(--air-prediction); }
+
+.air-forecast__slider {
+  display: grid;
+  font-size: 12px;
+}
+
+.air-forecast__slider input {
+  width: 100%;
+  margin: 6px 0 0;
+  accent-color: var(--air-actual);
+}
+
+.air-forecast__reading {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(110px, 100%), 1fr));
+  gap: 8px;
+  margin: 0;
+}
+
+.air-forecast__reading div {
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+}
+
+.air-forecast__reading dt { font-size: 11px; }
+.air-forecast__reading dd { margin: 0; color: var(--ink); font-weight: 600; }
