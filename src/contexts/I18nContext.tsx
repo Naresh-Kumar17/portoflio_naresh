@@ -1,5 +1,5 @@
-import { createContext, useContext, useState, useEffect, useCallback, type ReactNode } from 'react';
-import { translations, type Locale } from '../data/translations';
+import { createContext, useContext } from 'react';
+import type { Locale } from '../data/translations';
 
 interface I18nContextValue {
   locale: Locale;
@@ -7,39 +7,7 @@ interface I18nContextValue {
   t: (key: string) => string;
 }
 
-const I18nContext = createContext<I18nContextValue | null>(null);
-
-export function I18nProvider({ children }: { children: ReactNode }) {
-  const [locale, setLocaleState] = useState<Locale>(() => {
-    if (typeof window === 'undefined') return 'en';
-    const stored = localStorage.getItem('portfolio-locale');
-    if (stored === 'en' || stored === 'ur') return stored;
-    return 'en';
-  });
-
-  const dir = locale === 'ur' ? 'rtl' : 'ltr';
-
-  useEffect(() => {
-    document.documentElement.setAttribute('lang', locale);
-    document.documentElement.setAttribute('dir', dir);
-    localStorage.setItem('portfolio-locale', locale);
-  }, [locale, dir]);
-
-  const setLocale = (l: Locale) => setLocaleState(l);
-
-  const t = useCallback(
-    (key: string): string => {
-      return translations[locale]?.[key] ?? translations.en[key] ?? key;
-    },
-    [locale],
-  );
-
-  return (
-    <I18nContext.Provider value={{ locale, setLocale, t }}>
-      {children}
-    </I18nContext.Provider>
-  );
-}
+export const I18nContext = createContext<I18nContextValue | null>(null);
 
 export function useI18n(): I18nContextValue {
   const ctx = useContext(I18nContext);

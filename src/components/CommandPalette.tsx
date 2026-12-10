@@ -7,7 +7,6 @@ import { projects } from '../data/projects';
 import './CommandPalette.css';
 
 interface CommandPaletteProps {
-  isOpen: boolean;
   onClose: () => void;
 }
 
@@ -20,7 +19,7 @@ interface Command {
   category: string;
 }
 
-export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
+export function CommandPalette({ onClose }: CommandPaletteProps) {
   const [query, setQuery] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -122,21 +121,12 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
   }, [commands, query]);
 
   useEffect(() => {
-    setSelectedIndex(0);
-  }, [query]);
-
-  useEffect(() => {
-    if (isOpen) {
-      setQuery('');
-      setSelectedIndex(0);
-      setTimeout(() => inputRef.current?.focus(), 50);
-    }
-  }, [isOpen]);
+    const focusTimeout = window.setTimeout(() => inputRef.current?.focus(), 50);
+    return () => window.clearTimeout(focusTimeout);
+  }, []);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (!isOpen) return;
-
       if (e.key === 'ArrowDown') {
         e.preventDefault();
         setSelectedIndex((prev) => (prev + 1) % filteredCommands.length);
@@ -156,7 +146,7 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, filteredCommands, selectedIndex, onClose]);
+  }, [filteredCommands, selectedIndex, onClose]);
 
   // Scroll active item into view
   useEffect(() => {
@@ -166,8 +156,6 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
       activeEl.scrollIntoView({ block: 'nearest' });
     }
   }, [selectedIndex]);
-
-  if (!isOpen) return null;
 
   // Group commands by category
   const grouped: Record<string, Command[]> = {};
@@ -189,7 +177,10 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
             className="command-palette__input"
             placeholder={t('search.placeholder')}
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setSelectedIndex(0);
+            }}
             aria-label={t('search.placeholder')}
           />
           <kbd className="command-palette__kbd">ESC</kbd>
