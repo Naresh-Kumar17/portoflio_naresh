@@ -27,11 +27,6 @@ const NARESH_DB = {
       z: 0,
       labelPos: "top",
       kicker: "Data Science Student & ML Practitioner",
-      links: [
-        ["Featured Projects", "/projects"],
-        ["GitHub · Naresh-Kumar17", "https://github.com/Naresh-Kumar17"],
-        ["Portfolio Repository", "https://github.com/Naresh-Kumar17/portoflio_naresh"]
-      ],
       sum: "Data Science undergraduate at FAST-NUCES Karachi turning statistical pipelines and machine learning algorithms into empirical decisions.",
       body: "Pursuing BS Data Science at National University of Computer and Emerging Sciences (FAST-NUCES) Karachi. Passionate about machine learning pipelines, time-series forecasting, statistical modeling, and interactive visual computing. Focused on mastering foundational theory first, then engineering reproducible computational systems that solve real-world problems.",
       cap: "Naresh Kumar · FAST-NUCES Karachi",
@@ -61,7 +56,6 @@ const NARESH_DB = {
       z: 0.15,
       labelPos: "left",
       kicker: "Core Competencies & Case Studies",
-      links: [],
       sum: "In-page technical case study covering Python ML, C++ systems, and modern Web engineering.",
       body: "In-depth case study of computational capabilities: 1. Python with Machine Learning Libraries (scikit-learn, pandas, NumPy, Matplotlib, Seaborn, SMOTE, FastAPI). 2. C++ & Systems Programming (OOP Architecture, Data Structures & Algorithms, Memory Efficiency). 3. Web Development & Cloud Deployment (React 19, TypeScript, HTML5 Canvas 2D perspective engine, AWS Amplify Hosting). 4. Environmental Time-Series Forecasting (Air Quality, STL decomposition).",
       cap: "Technical Superpowers",
@@ -113,11 +107,6 @@ const NARESH_DB = {
       labelPos: "left",
       kicker: "Open for Opportunities",
       sum: "Get in touch for internships, data science research, and software collaborations.",
-      links: [
-        ["Send an Email", "mailto:wdnaresh@gmail.com"],
-        ["LinkedIn Profile", "https://www.linkedin.com/in/naresh-kumar-ds"],
-        ["GitHub Profile", "https://github.com/Naresh-Kumar17"]
-      ],
       cap: "Contact & Collaboration",
       role: "Open for Work",
       duration: "Immediate Availability",
@@ -135,9 +124,6 @@ const NARESH_DB = {
       z: 0.15,
       labelPos: "top",
       kicker: "Curriculum Vitae",
-      links: [
-        ["Preview / Download PDF", "/resume.pdf"]
-      ],
       sum: "Official Curriculum Vitae of Naresh Kumar — BS Data Science at FAST-NUCES Karachi.",
       body: "Curriculum Vitae overview covering academic degree at FAST-NUCES Karachi (BS Data Science 2025–2029), technical competencies (Python ML, C++, Web Dev, AWS Amplify), and key projects with quantitative validation.",
       cap: "Curriculum Vitae & Qualifications",
@@ -163,9 +149,6 @@ const NARESH_DB = {
       z: 0.1,
       labelPos: "bottom",
       kicker: "Portfolio Showcase",
-      links: [
-        ["GitHub Repositories", "https://github.com/Naresh-Kumar17"]
-      ],
       sum: "Engineered projects categorized into Web Development, Machine Learning, and Data Science.",
       body: "Unified showcase of projects spanning applied machine learning classifiers, environmental time-series forecasting, automated data quality platforms, and high-performance interactive 3D web applications.",
       role: "Data Scientist & Software Developer",
@@ -189,9 +172,6 @@ const NARESH_DB = {
       z: 0.15,
       labelPos: "top",
       kicker: "Project Category 01",
-      links: [
-        ["Interactive 3D Cosmos", "https://github.com/Naresh-Kumar17/portoflio_naresh"]
-      ],
       sum: "High-performance interactive web computing, 3D math projection engines, and cloud hosting.",
       body: "Modern web applications architected with React 19, TypeScript, HTML5 Canvas 2D math engines, and AWS Amplify CI/CD hosting.",
       cap: "Web Development Projects",
@@ -235,10 +215,6 @@ const NARESH_DB = {
       z: 0.15,
       labelPos: "right",
       kicker: "Project Category 02",
-      links: [
-        ["SVM Handwritten Digits", "https://github.com/Naresh-Kumar17/svm-handwritten-digits"],
-        ["Road Accident Severity", "https://github.com/Naresh-Kumar17/Road-Accident-Severity"]
-      ],
       sum: "Supervised classifiers, margin maximization, kernel optimization, and class-imbalanced risk estimation.",
       body: "Applied ML systems evaluating non-linear decision boundaries, ROC metrics, and SMOTE resampling techniques.",
       cap: "Machine Learning Projects",
@@ -296,10 +272,6 @@ const NARESH_DB = {
       z: 0.15,
       labelPos: "bottom",
       kicker: "Project Category 03",
-      links: [
-        ["Dataset Doctor", "https://github.com/Naresh-Kumar17/Dataset-Doctor"],
-        ["Air Quality Forecasting", "https://github.com/Naresh-Kumar17/Air_Quality_Forcasating-"]
-      ],
       sum: "Time-series forecasting, leak-free ML remediation, trend decomposition, and automated quality platforms.",
       body: "Data science workflows analyzing particulate matter, meteorological variables, and leak-free remediation algorithms.",
       cap: "Data Science Projects",
@@ -322,10 +294,6 @@ const NARESH_DB = {
       cap: "Dataset Doctor Platform",
       url: "https://github.com/Naresh-Kumar17/Dataset-Doctor",
       urlLabel: "View on GitHub ↗",
-      links: [
-        ["Live App on Render", "https://dataset-doctor-8c7b.onrender.com/"],
-        ["GitHub Repository", "https://github.com/Naresh-Kumar17/Dataset-Doctor"]
-      ],
       role: "Architect & Lead Creator",
       duration: "2026 · Live on Render",
       skills: [
@@ -446,189 +414,7 @@ const PARENT_MAP: Record<string, string> = {
   growth: 'naresh',
 };
 
-class CelestialAudioEngine {
-  private ctx: AudioContext | null = null;
-  private masterGain: GainNode | null = null;
-  private filter: BiquadFilterNode | null = null;
-  private droneGain: GainNode | null = null;
-  private chordGain: GainNode | null = null;
-  private droneOsc1: OscillatorNode | null = null;
-  private droneOsc2: OscillatorNode | null = null;
-  private lfo: OscillatorNode | null = null;
-  private lfoGain: GainNode | null = null;
-  private isMuted: boolean = false;
-  private isRunning: boolean = false;
-
-  start() {
-    if (this.isRunning) return;
-    try {
-      const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
-      if (!AudioCtx) return;
-      this.ctx = new AudioCtx();
-      if (this.ctx.state === 'suspended') {
-        this.ctx.resume();
-      }
-
-      const now = this.ctx.currentTime;
-      this.masterGain = this.ctx.createGain();
-      this.masterGain.gain.setValueAtTime(0.001, now);
-      this.masterGain.gain.exponentialRampToValueAtTime(this.isMuted ? 0.0001 : 0.28, now + 1.5);
-      this.masterGain.connect(this.ctx.destination);
-
-      // Low pass filter with subtle resonance
-      this.filter = this.ctx.createBiquadFilter();
-      this.filter.type = 'lowpass';
-      this.filter.frequency.setValueAtTime(320, now);
-      this.filter.Q.setValueAtTime(2.5, now);
-      this.filter.connect(this.masterGain);
-
-      // LFO slowly sweeps filter cutoff (cosmic breathing effect)
-      this.lfo = this.ctx.createOscillator();
-      this.lfoGain = this.ctx.createGain();
-      this.lfo.frequency.setValueAtTime(0.12, now);
-      this.lfoGain.gain.setValueAtTime(120, now);
-      this.lfo.connect(this.lfoGain);
-      this.lfoGain.connect(this.filter.frequency);
-      this.lfo.start(now);
-
-      // Drone Oscillators (warm interstellar fundamental)
-      this.droneGain = this.ctx.createGain();
-      this.droneGain.gain.setValueAtTime(0.32, now);
-      this.droneGain.connect(this.filter);
-
-      // Oscillator 1: 55Hz (A1) sawtooth
-      this.droneOsc1 = this.ctx.createOscillator();
-      this.droneOsc1.type = 'sawtooth';
-      this.droneOsc1.frequency.setValueAtTime(55, now);
-      this.droneOsc1.connect(this.droneGain);
-      this.droneOsc1.start(now);
-
-      // Oscillator 2: 110.3Hz slightly detuned triangle for chorusing
-      this.droneOsc2 = this.ctx.createOscillator();
-      this.droneOsc2.type = 'triangle';
-      this.droneOsc2.frequency.setValueAtTime(110.3, now);
-      this.droneOsc2.connect(this.droneGain);
-      this.droneOsc2.start(now);
-
-      // Chord bus
-      this.chordGain = this.ctx.createGain();
-      this.chordGain.gain.setValueAtTime(0.2, now);
-      this.chordGain.connect(this.filter);
-
-      this.isRunning = true;
-    } catch (e) {
-      console.warn('AudioContext failed:', e);
-    }
-  }
-
-  playChordForStep(stepIndex: number) {
-    if (!this.ctx || !this.chordGain || this.isMuted) return;
-    try {
-      const chords = [
-        [220.00, 261.63, 329.63, 392.00], // Am7 (Stop 1: Origin)
-        [174.61, 220.00, 261.63, 349.23], // Fmaj7 (Stop 2: Dataset Doctor)
-        [146.83, 220.00, 261.63, 329.63], // Dm9 (Stop 3: ML)
-        [196.00, 246.94, 293.66, 392.00], // Gadd9 (Stop 4: Air Quality)
-        [261.63, 329.63, 392.00, 523.25], // Cmaj7 (Stop 5: 3D Cosmos)
-        [164.81, 246.94, 329.63, 392.00], // Em7 (Stop 6: Resume)
-      ];
-      const notes = chords[stepIndex % chords.length];
-      const now = this.ctx.currentTime;
-
-      notes.forEach((freq, i) => {
-        if (!this.ctx || !this.chordGain) return;
-        const osc = this.ctx.createOscillator();
-        const noteGain = this.ctx.createGain();
-        osc.type = i % 2 === 0 ? 'sine' : 'triangle';
-        osc.frequency.setValueAtTime(freq, now);
-
-        noteGain.gain.setValueAtTime(0.0001, now);
-        noteGain.gain.exponentialRampToValueAtTime(0.1 / notes.length, now + 1.2);
-        noteGain.gain.exponentialRampToValueAtTime(0.0001, now + 9.5);
-
-        osc.connect(noteGain);
-        noteGain.connect(this.chordGain);
-
-        osc.start(now);
-        osc.stop(now + 9.8);
-      });
-    } catch (_) {}
-  }
-
-  playChime(pitchMultiplier: number = 1.0) {
-    if (!this.ctx || this.isMuted) return;
-    try {
-      const now = this.ctx.currentTime;
-      const baseFreq = 523.25 * pitchMultiplier;
-      const freqs = [baseFreq, baseFreq * 1.5, baseFreq * 2.0, baseFreq * 2.25];
-
-      freqs.forEach((freq, idx) => {
-        if (!this.ctx || !this.masterGain) return;
-        const noteTime = now + idx * 0.08;
-        const osc = this.ctx.createOscillator();
-        const g = this.ctx.createGain();
-
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(freq, noteTime);
-
-        g.gain.setValueAtTime(0.0001, noteTime);
-        g.gain.exponentialRampToValueAtTime(0.09, noteTime + 0.02);
-        g.gain.exponentialRampToValueAtTime(0.0001, noteTime + 1.8);
-
-        osc.connect(g);
-        g.connect(this.masterGain);
-
-        osc.start(noteTime);
-        osc.stop(noteTime + 1.9);
-      });
-    } catch (_) {}
-  }
-
-  toggleMute(): boolean {
-    this.isMuted = !this.isMuted;
-    if (this.masterGain && this.ctx) {
-      const now = this.ctx.currentTime;
-      try {
-        this.masterGain.gain.cancelScheduledValues(now);
-        if (this.isMuted) {
-          this.masterGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.25);
-        } else {
-          this.masterGain.gain.exponentialRampToValueAtTime(0.28, now + 0.4);
-        }
-      } catch (_) {}
-    }
-    return this.isMuted;
-  }
-
-  stop() {
-    if (!this.isRunning) return;
-    if (this.masterGain && this.ctx) {
-      const now = this.ctx.currentTime;
-      try {
-        this.masterGain.gain.cancelScheduledValues(now);
-        this.masterGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.8);
-      } catch (_) {}
-    }
-    setTimeout(() => {
-      try {
-        if (this.lfo) this.lfo.stop();
-        if (this.droneOsc1) this.droneOsc1.stop();
-        if (this.droneOsc2) this.droneOsc2.stop();
-        if (this.ctx && this.ctx.state !== 'closed') {
-          this.ctx.close();
-        }
-      } catch (_) {}
-      this.isRunning = false;
-      this.ctx = null;
-    }, 900);
-  }
-}
-
-export interface SuperpowerCosmosProps {
-  onSwitchToList?: () => void;
-}
-
-export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
+export function SuperpowerCosmos() {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
@@ -673,12 +459,7 @@ export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
     const tip = root.querySelector('#tip') as HTMLDivElement;
     const galleryBackdrop = root.querySelector('#gallery-backdrop') as HTMLElement;
     const galleryEl = root.querySelector('#gallery') as HTMLElement;
-    const pageEl = root.querySelector('#page') as HTMLDivElement;
-    const docEl = root.querySelector('#doc') as HTMLDivElement;
     const tabsEl = root.querySelector('#tabs') as HTMLDivElement;
-    const backBtn = root.querySelector('#back') as HTMLElement;
-    const spacer = root.querySelector('#spacer') as HTMLElement;
-    const topEl = root.querySelector('#pagetop') as HTMLElement;
     const resetOrbitBtn = root.querySelector('#reset-orbit') as HTMLElement;
     const resetLayoutBtn = root.querySelector<HTMLButtonElement>('#reset-layout')!;
     const zoomInBtn = root.querySelector('#zoom-in') as HTMLElement;
@@ -837,8 +618,6 @@ export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
     }
 
     // ── State Variables ──
-    let mode: 'field' | 'page' | 'trans' = 'field';
-    let P = 0, transDir = 1, playing = false;
     let camZoom = 1;
     let fieldSel: string | null = null;
     let focusSet = new Set<number>();
@@ -857,18 +636,13 @@ export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
     let fieldCX = 0.5, fieldCXt = 0.5;
     let userZoom = 1, viewRot = 0, viewTiltX = 0.18, userInteracted = false;
 
-    // ── Camera Flight State & Audio Synthesizer ──
+    // Camera flight state
     let curCamX = cx0;
     let curCamY = cy0;
     let targetCamX = cx0;
     let targetCamY = cy0;
     let targetCamZoom = 1.0;
-
-    const audioEngine = new CelestialAudioEngine();
-
-
     const sat = (v: number) => Math.max(0, Math.min(1, v));
-    const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
     const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
     let cy = 1, sy = 0, cp = 1, sp = 0;
@@ -968,7 +742,7 @@ export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
       activePointer = e.pointerId;
       isDragging = true;
       didDrag = false;
-      dragNode = mode === 'field' && !galMode ? hitNode(e.clientX, e.clientY, true) : undefined;
+      dragNode = !galMode ? hitNode(e.clientX, e.clientY, true) : undefined;
       if (dragNode) {
         const { x, y, z } = dragNode;
         Object.assign(dragOrigin, { x, y, z });
@@ -978,7 +752,7 @@ export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
       }
       clearHover();
       c.style.cursor = 'grabbing';
-      if (e.pointerType === 'touch' && mode === 'field' && !galMode) trackPointer(e);
+      if (e.pointerType === 'touch' && !galMode) trackPointer(e);
       dragStartX = e.clientX;
       dragStartY = e.clientY;
       startRot = viewRot;
@@ -1012,7 +786,7 @@ export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
         return;
       }
 
-      if (e.pointerType === 'touch' || e.target !== c || mode !== 'field' || galMode) {
+      if (e.pointerType === 'touch' || e.target !== c || galMode) {
         clearHover();
         return;
       }
@@ -1078,7 +852,6 @@ export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
     }
 
     function handleCanvasClick(clientX: number, clientY: number, touch: boolean) {
-      if (mode !== 'field') return;
       const node = hitNode(clientX, clientY);
       touchPreview = touch && node?.id === TRACE_NODE;
       if (touchPreview) {
@@ -1090,7 +863,7 @@ export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
     }
 
     function activateTrace() {
-      if (mode === 'field' && !galMode) {
+      if (!galMode) {
         userInteracted = true;
         setFieldFocus(TRACE_NODE);
       }
@@ -1152,9 +925,6 @@ export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
     }
 
     function goHome() {
-      mode = 'field';
-      P = 0;
-      playing = false;
       const restoreTrace = galNode === TRACE_NODE && galleryEl.contains(document.activeElement);
       clearHover();
       touchPreview = false;
@@ -1180,21 +950,11 @@ export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
       }
     }
 
-    // Editorial page mode disabled in favor of dedicated /skills and /resume pages
-
     function returnHome() {
       hoverId = null;
       hideTip();
-      if (mode !== 'field') {
-        mode = 'trans';
-        transDir = -1;
-        playing = true;
-      }
       goHome();
     }
-
-    backBtn.onclick = returnHome;
-    if (spacer) spacer.onclick = returnHome;
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -1233,15 +993,6 @@ export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
         d.innerHTML = '<i style="background:' + tab.col + ';box-shadow:0 0 8px ' + tab.col + '"></i>' + tab.label;
         d.onclick = (e) => {
           e.stopPropagation();
-          if (mode !== 'field') {
-            mode = 'field';
-            playing = false;
-            P = 0;
-            pageEl.style.opacity = '0';
-            pageEl.style.display = 'none';
-            pageEl.style.pointerEvents = 'none';
-            docEl.innerHTML = '';
-          }
           hoverId = null;
           hideTip();
           userInteracted = true;
@@ -1277,7 +1028,7 @@ export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
 
     // ── Side Gallery Drawer (#gallery) ──
     function renderGallery() {
-      if (!galMode || !galNode || mode === 'page') {
+      if (!galMode || !galNode) {
         galleryBackdrop?.classList.remove('show');
         galleryEl.classList.remove('show');
         galleryEl.innerHTML = '';
@@ -1635,8 +1386,6 @@ export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
       }
     }
 
-    // Full editorial overlay removed
-
     // ── Main Frame Animation Loop ──
     let animId: number;
 
@@ -1654,29 +1403,6 @@ export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
         if (next !== quality) {
           quality = next;
           resize();
-        }
-      }
-
-      if (playing) {
-        P += (transDir * dt) / 0.85;
-        if (P >= 1) {
-          P = 1;
-          playing = false;
-          if (mode === 'trans' && transDir > 0) {
-            mode = 'page';
-            pageEl.style.opacity = '1';
-            pageEl.style.pointerEvents = 'auto';
-          }
-        }
-        if (P <= 0) {
-          P = 0;
-          playing = false;
-          if (transDir < 0) {
-            mode = 'field';
-            docEl.innerHTML = '';
-            pageEl.style.opacity = '0';
-            pageEl.style.pointerEvents = 'none';
-          }
         }
       }
 
@@ -1702,9 +1428,8 @@ export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
       fieldCXt = 0.5;
       fieldCX += (fieldCXt - fieldCX) * 0.08;
 
-      const eViz = mode === 'field' ? 0 : ease(P);
       const LITE = document.documentElement.dataset.theme === 'light';
-      const traceAvailable = mode === 'field' && !galMode;
+      const traceAvailable = !galMode;
       const keyboardTrace = traceAvailable && document.activeElement === traceButton;
       traceButton.hidden = !traceAvailable;
       if (pointerActive && pointer.type !== 'touch' && traceAvailable) {
@@ -1803,7 +1528,7 @@ export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
       ctx.globalCompositeOperation = LITE ? 'source-over' : 'lighter';
       const bgA = curRot * 0.0105, cb = Math.cos(bgA), sb = Math.sin(bgA);
       for (const s of stars) {
-        const a = (0.16 + s.b * 0.74) * (0.55 + 0.45 * Math.sin(ambientTime * 0.6 + s.tw)) * (1 - eViz * 0.4);
+        const a = (0.16 + s.b * 0.74) * (0.55 + 0.45 * Math.sin(ambientTime * 0.6 + s.tw));
         const sz = s.b > 0.55 ? 2.2 : (s.b > 0.25 ? 1.5 : 1);
         const dx = s.x - 0.5, dy = s.y - 0.5;
         const rx = dx * cb - dy * sb + 0.5, ry = dx * sb + dy * cb + 0.5;
@@ -1812,32 +1537,30 @@ export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
       }
 
       // 3. Volumetric Nebula Haze
-      if (eViz < 0.98) {
-        const stride = quality === 0 ? 2 : 1;
-        for (let i = 0; i < haze.length; i += stride) {
-          const p = haze[i];
-          const x = lerp(p.a.x, p.bNode.x, p.u) + p.offsetX;
-          const y = lerp(p.a.y, p.bNode.y, p.u) + p.offsetY;
-          const z = lerp(p.a.z, p.bNode.z, p.u);
-          let displacement = 0;
-          if (fieldStrength > 0.01) {
-            const distance = Math.hypot(attractor.x - x, attractor.y - y, attractor.z - z);
-            displacement = sat(1 - distance / 10) ** 2 * fieldStrength * 0.39;
-          }
-          const pr = displacement ? proj(
-            lerp(x, attractor.x, displacement),
-            lerp(y, attractor.y, displacement),
-            lerp(z, attractor.z, displacement), projection,
-          ) : proj(x, y, z, projection);
-          const X = pr[0], Y = pr[1];
-          const tw = 0.6 + 0.4 * Math.sin(ambientTime * p.sp + p.ph);
-          const a = (0.04 + p.b * 0.35) * tw * (1 - eViz);
-          if (a <= 0.005) continue;
-          ctx.fillStyle = LITE ? `rgba(70,75,95,${a * 0.7})` : `rgba(155,143,255,${a})`;
-          ctx.beginPath();
-          ctx.arc(X, Y, Math.max(0.5, p.sz * 2.2 * pr[2]), 0, 6.283);
-          ctx.fill();
+      const stride = quality === 0 ? 2 : 1;
+      for (let i = 0; i < haze.length; i += stride) {
+        const p = haze[i];
+        const x = lerp(p.a.x, p.bNode.x, p.u) + p.offsetX;
+        const y = lerp(p.a.y, p.bNode.y, p.u) + p.offsetY;
+        const z = lerp(p.a.z, p.bNode.z, p.u);
+        let displacement = 0;
+        if (fieldStrength > 0.01) {
+          const distance = Math.hypot(attractor.x - x, attractor.y - y, attractor.z - z);
+          displacement = sat(1 - distance / 10) ** 2 * fieldStrength * 0.39;
         }
+        const pr = displacement ? proj(
+          lerp(x, attractor.x, displacement),
+          lerp(y, attractor.y, displacement),
+          lerp(z, attractor.z, displacement), projection,
+        ) : proj(x, y, z, projection);
+        const X = pr[0], Y = pr[1];
+        const tw = 0.6 + 0.4 * Math.sin(ambientTime * p.sp + p.ph);
+        const a = (0.04 + p.b * 0.35) * tw;
+        if (a <= 0.005) continue;
+        ctx.fillStyle = LITE ? `rgba(70,75,95,${a * 0.7})` : `rgba(155,143,255,${a})`;
+        ctx.beginPath();
+        ctx.arc(X, Y, Math.max(0.5, p.sz * 2.2 * pr[2]), 0, 6.283);
+        ctx.fill();
       }
 
       // Paint opaque cores first so filaments in front can cross them and rear samples are masked.
@@ -1859,7 +1582,7 @@ export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
       ctx.save();
       ctx.globalCompositeOperation = LITE ? 'source-over' : 'lighter';
       for (const edge of filaments) {
-        edge.draw(ctx, proj, masks, t, quality, LITE, reduced, 1 - eViz * 0.76);
+        edge.draw(ctx, proj, masks, t, quality, LITE, reduced, 1);
       }
       ctx.restore();
 
@@ -2052,19 +1775,7 @@ export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
 
       // 6. Draw Minimap Radar (#mini)
       drawMinimap(ambientTime);
-      // ── DOM sync for #page, #gallery, #pagetop ──
-      const isPage = (mode === 'trans' || mode === 'page');
-      const pop = isPage ? sat((P - 0.25) / 0.55) : 0;
-      pageEl.style.opacity = String(pop);
-      pageEl.style.display = (isPage || pop > 0.01) ? 'block' : 'none';
-      pageEl.style.pointerEvents = (isPage && P > 0.55) ? 'auto' : 'none';
-      docEl.style.transform = 'translateY(' + ((1 - ease(sat((P - 0.3) / 0.7))) * 70) + 'px)';
-      if (topEl) {
-        const chO = isPage ? sat((P - 0.5) / 0.4) : 0;
-        topEl.style.opacity = String(chO);
-        topEl.style.pointerEvents = chO > 0.5 ? 'auto' : 'none';
-      }
-      const isGalActive = mode === 'field' && !!galMode;
+      const isGalActive = !!galMode;
       galleryEl.classList.toggle('show', isGalActive);
       galleryBackdrop?.classList.toggle('show', isGalActive);
       if (mini) {
@@ -2121,7 +1832,6 @@ export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
       window.removeEventListener('resize', resize);
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('cosmos-focus', handleCosmosFocus);
-      audioEngine.stop();
     };
   }, [navigate]);
 
@@ -2188,19 +1898,6 @@ export function SuperpowerCosmos({}: SuperpowerCosmosProps = {}) {
       {/* ── Immersive Centered Glass Modal (#gallery-backdrop > #gallery) ── */}
       <div id="gallery-backdrop" className="gallery-backdrop">
         <aside id="gallery" />
-      </div>
-
-      {/* ── Full Editorial Case Study Reader (#page / #doc) ── */}
-      <div id="pagetop">
-        <span className="num" id="chnum" />
-        <span className="back" id="back">↖ Back to the map</span>
-      </div>
-
-      <div id="page">
-        <div className="spacer" id="spacer">
-          <span className="ret">↖ click here to return to the map</span>
-        </div>
-        <div className="doc" id="doc" />
       </div>
 
       {/* ── Interactive HUD Controls (Easy to Use) ── */}

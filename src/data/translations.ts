@@ -64,14 +64,6 @@ export const translations: Record<Locale, Record<string, string>> = {
     // Contact
     'contact.title': 'Get in Touch',
     'contact.subtitle': "Let's work together",
-    'contact.name': 'Your Name',
-    'contact.email': 'Your Email',
-    'contact.message': 'Your Message',
-    'contact.send': 'Send Message',
-    'contact.sending': 'Sending...',
-    'contact.success': 'Message sent successfully!',
-    'contact.error': 'Failed to send message. Please try the email link below.',
-    'contact.emailFallback': 'Or email me directly',
 
     // Command Palette
     'cmd.placeholder': 'Search or jump to...',
@@ -150,14 +142,6 @@ export const translations: Record<Locale, Record<string, string>> = {
     // Contact
     'contact.title': 'رابطہ کریں',
     'contact.subtitle': 'آئیں مل کر کام کریں',
-    'contact.name': 'آپ کا نام',
-    'contact.email': 'آپ کا ای میل',
-    'contact.message': 'آپ کا پیغام',
-    'contact.send': 'پیغام بھیجیں',
-    'contact.sending': 'بھیج رہا ہے...',
-    'contact.success': 'پیغام کامیابی سے بھیج دیا گیا!',
-    'contact.error': 'پیغام بھیجنے میں ناکامی۔ براہ کرم نیچے ای میل لنک استعمال کریں۔',
-    'contact.emailFallback': 'یا مجھے براہ راست ای میل کریں',
 
     // Command Palette
     'cmd.placeholder': 'تلاش کریں یا جائیں...',

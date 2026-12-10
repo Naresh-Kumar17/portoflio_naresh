@@ -23,36 +23,17 @@ export interface Project {
   /** Specific academic course name if applicable */
   course?: string;
   status: ProjectStatus;
-  featured: boolean;
-  /** Main featured project (only one should be true) */
-  mainFeatured?: boolean;
   technologies: string[];
-  /** Image path relative to /public */
-  image?: string;
   /** GitHub repo URL */
   github?: string;
   /** Live demo URL */
   demo?: string;
-  /** Dataset source URL */
-  datasetSource?: string;
-  /** Dataset description */
-  datasetDescription?: string;
   /** Key insights — only for completed projects with verified results */
   insights?: string[];
   /** What you learned */
   learnings?: string[];
   /** Limitations and potential improvements */
   limitations?: string[];
-  /** Case study sections (for detailed project pages) */
-  caseStudy?: {
-    problemStatement?: string;
-    goals?: string[];
-    methodology?: string;
-    exploration?: string;
-    dataQuality?: string;
-    results?: string;
-    codeSnippets?: { title: string; code: string; language: string; explanation: string }[];
-  };
   /** Date string for display */
   date?: string;
 }
@@ -71,8 +52,6 @@ export const projects: Project[] = [
     category: 'machine-learning',
     projectType: 'personal',
     status: 'completed',
-    featured: true,
-    mainFeatured: true,
     technologies: ['Python', 'scikit-learn', 'SVM', 'NumPy', 'Matplotlib'],
     github: 'https://github.com/Naresh-Kumar17/svm-handwritten-digits',
     insights: [
@@ -96,7 +75,6 @@ export const projects: Project[] = [
     category: 'machine-learning',
     projectType: 'personal',
     status: 'completed',
-    featured: true,
     technologies: ['Python', 'pandas', 'scikit-learn', 'Feature Engineering', 'Classification'],
     github: 'https://github.com/Naresh-Kumar17/Road-Accident-Severity',
     insights: [
@@ -123,7 +101,6 @@ export const projects: Project[] = [
     category: 'data-science',
     projectType: 'personal',
     status: 'completed',
-    featured: true,
     technologies: ['Python', 'pandas', 'Time-Series', 'Matplotlib', 'Predictive Modeling'],
     github: 'https://github.com/Naresh-Kumar17/Air_Quality_Forcasating-',
     insights: [
@@ -146,7 +123,6 @@ export const projects: Project[] = [
     category: 'data-science',
     projectType: 'personal',
     status: 'completed',
-    featured: true,
     technologies: ['Python 3.11+', 'FastAPI', 'scikit-learn', 'imbalanced-learn', 'pandas', 'NumPy', 'pytest'],
     github: 'https://github.com/Naresh-Kumar17/Dataset-Doctor',
     demo: 'https://dataset-doctor-8c7b.onrender.com/',
@@ -176,7 +152,6 @@ export const projects: Project[] = [
     category: 'web',
     projectType: 'personal',
     status: 'completed',
-    featured: true,
     technologies: ['AWS Amplify', 'React 19', 'TypeScript', 'HTML5 Canvas', 'CI/CD', 'Vite'],
     github: 'https://github.com/Naresh-Kumar17/portoflio_naresh',
     insights: [
@@ -220,21 +195,4 @@ export function getRelatedProjects(
     .filter((s) => s.score > 0)
     .slice(0, maxResults)
     .map((s) => s.project);
-}
-
-export function getProjectsByCategory(category?: ProjectCategory): Project[] {
-  if (!category) return projects;
-  return projects.filter((p) => p.category === category);
-}
-
-export function getProjectsByType(type: ProjectType): Project[] {
-  return projects.filter((p) => p.projectType === type);
-}
-
-export function getFeaturedProjects(): Project[] {
-  return projects.filter((p) => p.featured);
-}
-
-export function getMainFeaturedProject(): Project | undefined {
-  return projects.find((p) => p.mainFeatured);
 }

@@ -42,12 +42,8 @@ export const profile = {
     linkedin: 'https://www.linkedin.com/in/naresh-kumar-ds',
   },
 
-  /** Resume file path (relative to /public) */
-  resumePath: '/resume.pdf' as string | null,
-
   /** University / Education */
   university: {
-    name: 'FAST-NUCES',
     fullName: 'National University of Computer and Emerging Sciences',
     campus: 'Karachi',
     degree: 'Bachelor of Science in Data Science',
@@ -57,19 +53,4 @@ export const profile = {
     /** Set to true only when you have actually graduated */
     graduated: false,
   },
-
-  /** Site-level SEO & deployment config */
-  site: {
-    /** Your deployed URL (update before deployment) */
-    url: 'https://nareshkumar17.netlify.app',
-    title: 'Naresh Kumar · Data Science & ML Portfolio',
-    description:
-      'Personal portfolio of Naresh Kumar, Data Science student at FAST-NUCES Karachi — turning data into decisions through machine learning, reliable remediation, and interactive computing.',
-    /** Open Graph image path (relative to /public) */
-    ogImage: '/og-image.png',
-    /** Language */
-    lang: 'en',
-  },
 } as const;
-
-export type Profile = typeof profile;

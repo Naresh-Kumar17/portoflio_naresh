@@ -6,14 +6,12 @@ import './MagneticCard.css';
 interface MagneticCardProps {
   children: ReactNode;
   className?: string;
-  onClick?: () => void;
   tiltIntensity?: number;
 }
 
 export function MagneticCard({
   children,
   className = '',
-  onClick,
   tiltIntensity = 10,
 }: MagneticCardProps) {
   const cardRef = useRef<HTMLDivElement>(null);
@@ -46,7 +44,6 @@ export function MagneticCard({
     <motion.div
       ref={cardRef}
       className={`magnetic-card ${className}`}
-      onClick={onClick}
       onMouseMove={handleMouseMove}
       onMouseLeave={handleMouseLeave}
       animate={{

@@ -5,8 +5,6 @@ interface I18nContextValue {
   locale: Locale;
   setLocale: (l: Locale) => void;
   t: (key: string) => string;
-  dir: 'ltr' | 'rtl';
-  isRTL: boolean;
 }
 
 const I18nContext = createContext<I18nContextValue | null>(null);
@@ -20,7 +18,6 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   });
 
   const dir = locale === 'ur' ? 'rtl' : 'ltr';
-  const isRTL = locale === 'ur';
 
   useEffect(() => {
     document.documentElement.setAttribute('lang', locale);
@@ -38,7 +35,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   );
 
   return (
-    <I18nContext.Provider value={{ locale, setLocale, t, dir, isRTL }}>
+    <I18nContext.Provider value={{ locale, setLocale, t }}>
       {children}
     </I18nContext.Provider>
   );
