@@ -9,8 +9,6 @@
  * ============================================================
  */
 
-export type ProjectStatus = 'completed' | 'in-progress' | 'planned';
-export type ProjectType = 'personal' | 'academic';
 export type ProjectCategory = 'machine-learning' | 'data-science' | 'web';
 
 export interface Project {
@@ -19,10 +17,6 @@ export interface Project {
   shortDescription: string;
   longDescription?: string;
   category: ProjectCategory;
-  projectType: ProjectType;
-  /** Specific academic course name if applicable */
-  course?: string;
-  status: ProjectStatus;
   technologies: string[];
   /** GitHub repo URL */
   github?: string;
@@ -32,8 +26,6 @@ export interface Project {
   insights?: string[];
   /** What you learned */
   learnings?: string[];
-  /** Limitations and potential improvements */
-  limitations?: string[];
   /** Date string for display */
   date?: string;
 }
@@ -50,8 +42,6 @@ export const projects: Project[] = [
     longDescription:
       'Trained and evaluated Support Vector Machine (SVM) models on standard handwritten digit datasets. Explored linear, polynomial, and RBF kernels, optimizing regularization parameter C and kernel coefficient gamma. Implemented confusion matrix diagnostics, ROC curves, and cross-validation pipelines.',
     category: 'machine-learning',
-    projectType: 'personal',
-    status: 'completed',
     technologies: ['Python', 'scikit-learn', 'SVM', 'NumPy', 'Matplotlib'],
     github: 'https://github.com/Naresh-Kumar17/svm-handwritten-digits',
     insights: [
@@ -73,8 +63,6 @@ export const projects: Project[] = [
     longDescription:
       'Built a risk prediction pipeline analyzing road accident records. Tackled severe class imbalance using SMOTE and class-weighting, engineered spatial/temporal interaction terms, and trained gradient boosted decision trees and ensemble classifiers to predict injury severity levels.',
     category: 'machine-learning',
-    projectType: 'personal',
-    status: 'completed',
     technologies: ['Python', 'pandas', 'scikit-learn', 'Feature Engineering', 'Classification'],
     github: 'https://github.com/Naresh-Kumar17/Road-Accident-Severity',
     insights: [
@@ -99,8 +87,6 @@ export const projects: Project[] = [
     longDescription:
       'Developed an end-to-end time-series analysis framework predicting air quality and pollutant concentrations. Handled time-series interpolation, seasonal decomposition (STL), stationarity checks (ADF tests), and predictive regression modeling to forecast hazardous AQI episodes.',
     category: 'data-science',
-    projectType: 'personal',
-    status: 'completed',
     technologies: ['Python', 'pandas', 'Time-Series', 'Matplotlib', 'Predictive Modeling'],
     github: 'https://github.com/Naresh-Kumar17/Air_Quality_Forcasating-',
     insights: [
@@ -121,8 +107,6 @@ export const projects: Project[] = [
     longDescription:
       'Dataset Doctor is an enterprise-grade data quality, ML reliability, and leak-free remediation platform. It uncovers silent data traps including target leakage, impossible boundaries, sentinels, and extreme class imbalance. Enforces the non-negotiable invariant: Split first, lock test partition immediately, benchmark all repairs with 5-fold CV strictly on train data, and export standalone reproduce.py scripts. Validated with 117 passing pytest tests (Gate 8 PASS) and deployed live on Render.',
     category: 'data-science',
-    projectType: 'personal',
-    status: 'completed',
     technologies: ['Python 3.11+', 'FastAPI', 'scikit-learn', 'imbalanced-learn', 'pandas', 'NumPy', 'pytest'],
     github: 'https://github.com/Naresh-Kumar17/Dataset-Doctor',
     demo: 'https://dataset-doctor-8c7b.onrender.com/',
@@ -150,8 +134,6 @@ export const projects: Project[] = [
     longDescription:
       'Designed and developed this portfolio to showcase machine learning research, data science pipelines, and software projects. Implemented a custom 3D perspective projection engine on HTML5 Canvas, Box-Muller Gaussian volumetric nebula haze, travelling photon bezier curves, and smooth camera physics.',
     category: 'web',
-    projectType: 'personal',
-    status: 'completed',
     technologies: ['AWS Amplify', 'React 19', 'TypeScript', 'HTML5 Canvas', 'CI/CD', 'Vite'],
     github: 'https://github.com/Naresh-Kumar17/portoflio_naresh',
     insights: [

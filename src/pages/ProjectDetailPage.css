@@ -169,26 +169,6 @@
   color: var(--cyan-400);
 }
 
-/* Limitations */
-.project-limitations {
-  padding: var(--space-8);
-  border-radius: var(--radius-xl);
-  margin-bottom: var(--space-12);
-  border-left: 3px solid var(--warning);
-}
-
-.project-limitations__title {
-  font-size: var(--text-xl);
-  font-weight: 600;
-  margin-bottom: var(--space-2);
-}
-
-.project-limitations__intro {
-  font-size: var(--text-sm);
-  color: var(--text-secondary);
-  margin-bottom: var(--space-4);
-}
-
 /* Related */
 .related-projects {
   padding-top: var(--space-8);

@@ -1,7 +1,7 @@
 import { useState, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { motion, AnimatePresence, LayoutGroup } from 'motion/react';
-import { Search, ExternalLink, ArrowRight, Filter } from 'lucide-react';
+import { Search, ExternalLink, ArrowRight } from 'lucide-react';
 import { ScrollReveal } from '../components/ScrollReveal';
 import { MagneticCard } from '../components/MagneticCard';
 import { GithubIcon } from '../components/SocialIcons';
@@ -13,17 +13,12 @@ import './ProjectsPage.css';
 export function ProjectsPage() {
   const { t } = useI18n();
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
-  const [selectedStatus, setSelectedStatus] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
 
   const filteredProjects = useMemo(() => {
     return projects.filter((project) => {
       // Category filter
       if (selectedCategory !== 'all' && project.category !== selectedCategory) {
-        return false;
-      }
-      // Status filter
-      if (selectedStatus !== 'all' && project.status !== selectedStatus) {
         return false;
       }
       // Search query
@@ -38,20 +33,13 @@ export function ProjectsPage() {
       }
       return true;
     });
-  }, [selectedCategory, selectedStatus, searchQuery]);
+  }, [selectedCategory, searchQuery]);
 
   const categories: { label: string; value: string }[] = [
     { label: 'All Projects', value: 'all' },
     { label: 'Machine Learning', value: 'machine-learning' },
     { label: 'Data Science', value: 'data-science' },
     { label: 'Web Development', value: 'web' },
-  ];
-
-  const statuses: { label: string; value: string }[] = [
-    { label: 'All Statuses', value: 'all' },
-    { label: t('projects.status.completed'), value: 'completed' },
-    { label: t('projects.status.in-progress'), value: 'in-progress' },
-    { label: t('projects.status.planned'), value: 'planned' },
   ];
 
   return (
@@ -104,20 +92,6 @@ export function ProjectsPage() {
                 ))}
               </div>
             </LayoutGroup>
-
-            {/* Status dropdown / pills */}
-            <div className="filter-group filter-group--status">
-              <Filter size={14} className="filter-icon" />
-              {statuses.map((st) => (
-                <button
-                  key={st.value}
-                  className={`filter-pill ${selectedStatus === st.value ? 'filter-pill--active' : ''}`}
-                  onClick={() => setSelectedStatus(st.value)}
-                >
-                  {st.label}
-                </button>
-              ))}
-            </div>
           </div>
         </ScrollReveal>
 
@@ -158,8 +132,8 @@ export function ProjectsPage() {
                               LIVE APP
                             </span>
                           )}
-                          <span className={`project-status-badge project-status-badge--${project.status}`}>
-                            {t(`projects.status.${project.status}` as any) || project.status}
+                          <span className="project-status-badge project-status-badge--completed">
+                            {t('projects.status.completed')}
                           </span>
                         </div>
                       </div>
@@ -236,7 +210,6 @@ export function ProjectsPage() {
               className="btn btn--secondary btn--sm"
               onClick={() => {
                 setSelectedCategory('all');
-                setSelectedStatus('all');
                 setSearchQuery('');
               }}
             >

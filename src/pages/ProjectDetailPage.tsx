@@ -1,5 +1,5 @@
 import { useParams, Link, Navigate } from 'react-router-dom';
-import { ArrowLeft, ExternalLink, Calendar, Lightbulb, Sparkles, GraduationCap, Rocket } from 'lucide-react';
+import { ArrowLeft, ExternalLink, Calendar, Lightbulb, Sparkles, Rocket } from 'lucide-react';
 import { ScrollReveal } from '../components/ScrollReveal';
 import { MagneticCard } from '../components/MagneticCard';
 import { GithubIcon } from '../components/SocialIcons';
@@ -37,22 +37,15 @@ export function ProjectDetailPage() {
         <ScrollReveal delay={100}>
           <div className="project-detail__header card">
             <div className="project-detail__meta-top">
-              {project.projectType === 'academic' ? (
-                <span className="project-tag-pill project-tag-pill--academic" style={{ fontSize: '0.75rem' }}>
-                  <GraduationCap size={14} />
-                  <span>{project.course ? `FAST-NUCES · ${project.course}` : 'Academic Coursework'}</span>
-                </span>
-              ) : (
-                <span className="project-tag-pill project-tag-pill--personal" style={{ fontSize: '0.75rem' }}>
-                  <Rocket size={14} />
-                  <span>Personal Project</span>
-                </span>
-              )}
+              <span className="project-tag-pill project-tag-pill--personal" style={{ fontSize: '0.75rem' }}>
+                <Rocket size={14} />
+                <span>Personal Project</span>
+              </span>
               <span className="project-detail__category">
                 {project.category.replace('-', ' ')}
               </span>
-              <span className={`project-status-badge project-status-badge--${project.status}`}>
-                {t(`projects.status.${project.status}` as any) || project.status}
+              <span className="project-status-badge project-status-badge--completed">
+                {t('projects.status.completed')}
               </span>
               {project.date && (
                 <span className="project-detail__date">
@@ -148,25 +141,6 @@ export function ProjectDetailPage() {
             )}
           </div>
         </ScrollReveal>
-
-        {/* Limitations & Future Work */}
-        {project.limitations && project.limitations.length > 0 && (
-          <ScrollReveal delay={400}>
-            <div className="card project-limitations">
-              <h2 className="project-limitations__title">Limitations & Future Improvements</h2>
-              <p className="project-limitations__intro">
-                Honest evaluation of technical constraints and planned improvements for subsequent iterations:
-              </p>
-              <ul className="insights-list">
-                {project.limitations.map((lim, i) => (
-                  <li key={i} className="insights-list__item">
-                    {lim}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </ScrollReveal>
-        )}
 
         {/* Related Projects */}
         {related.length > 0 && (
