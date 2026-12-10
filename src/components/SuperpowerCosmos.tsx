@@ -1,7 +1,10 @@
-import { useEffect, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useTheme } from '../contexts/ThemeContext';
 import { projects } from '../data/projects';
+import { profile } from '../data/profile';
+import { CosmosNodeDetails } from './CosmosNodeDetails';
 import { createFilament, type WorldPoint, type FilamentOccluder } from './cosmosFilaments';
 import './SuperpowerCosmos.css';
 
@@ -93,6 +96,19 @@ const NARESH_DB = {
         ["Data Storytelling", "core"],
         ["FAST-NUCES Karachi", "core"]
       ]
+    },
+
+    {
+      id: "education",
+      name: "Education",
+      region: "entry",
+      x: -32.0,
+      y: 19.0,
+      z: 0.2,
+      r: 1.1,
+      labelPos: "top",
+      kicker: "FAST-NUCES Karachi",
+      sum: "BS Data Science · Academic milestones and coursework",
     },
 
     /* ── SPOKE 3: DOWN-LEFT → LET'S CONNECT ── */
@@ -326,9 +342,10 @@ const NARESH_DB = {
     }
   ],
   E: [
-    /* ── Naresh spokes (5 edges to 5 surrounding nodes) ── */
+    /* ── Naresh spokes ── */
     ["naresh", "skills_hub"],
     ["naresh", "about_me"],
+    ["naresh", "education"],
     ["naresh", "contacto"],
     ["naresh", "resume_hub"],
     ["naresh", "growth"],
@@ -395,7 +412,7 @@ const CATEGORY_MAP: Record<string, string[]> = {
   web_category: ['cosmos_portfolio'],
   ml_category: ['svm_digits', 'accident_severity'],
   ds_category: ['dataset_doctor', 'air_quality'],
-  naresh: ['skills_hub', 'about_me', 'contacto', 'resume_hub', 'growth'],
+  naresh: ['skills_hub', 'about_me', 'education', 'contacto', 'resume_hub', 'growth'],
 };
 
 const PARENT_MAP: Record<string, string> = {
@@ -410,14 +427,47 @@ const PARENT_MAP: Record<string, string> = {
   skills_hub: 'naresh',
   resume_hub: 'naresh',
   about_me: 'naresh',
+  education: 'naresh',
   contacto: 'naresh',
   growth: 'naresh',
 };
+
+const NODE_ROUTES = new Map([
+  ['naresh', '/naresh'],
+  ['about_me', '/about'],
+  ['skills_hub', '/skills'],
+  ['education', '/education'],
+  ['resume_hub', '/resume'],
+  ['contacto', '/contact'],
+  ['growth', '/projects'],
+  ['ml_category', '/projects/category/machine-learning'],
+  ['ds_category', '/projects/category/data-science'],
+  ['web_category', '/projects/category/web'],
+  ...Object.entries(PROJECT_NODES).map(([slug, nodeId]) => [nodeId, '/projects/' + slug] as const),
+]);
+const ROUTE_NODES = new Map(Array.from(NODE_ROUTES, ([nodeId, path]) => [path, nodeId]));
+const PROJECTS_BY_NODE = new Map(projects.map(project => [PROJECT_NODES[project.id], project]));
+const CONTACT_EMAIL = `mailto:${profile.contact.email}?subject=${encodeURIComponent("Portfolio inquiry")}&body=${encodeURIComponent("Hello " + profile.name + ",\r\n\r\n")}`;
+
+interface GalleryDetails {
+  nodeId: string;
+  target: HTMLElement;
+  onSelectProject: (projectId: string) => void;
+  onShowResume: () => void;
+}
 
 export function SuperpowerCosmos() {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const routeHandler = useRef<((path: string) => void) | null>(null);
+  const navigateRef = useRef(navigate);
+  const [galleryDetails, setGalleryDetails] = useState<GalleryDetails | null>(null);
+
+  useEffect(() => {
+    navigateRef.current = navigate;
+  }, [navigate]);
 
   useEffect(() => {
     const root = containerRef.current;
@@ -891,7 +941,15 @@ export function SuperpowerCosmos() {
       tip.style.opacity = '0';
     }
 
-    function setFieldFocus(rawId: string, showGallery = true) {
+    let currentPath = '/';
+
+    function syncPath(path: string) {
+      if (currentPath === path) return;
+      currentPath = path;
+      navigateRef.current(path);
+    }
+
+    function setFieldFocus(rawId: string, updatePath = true) {
       const targetId = REGION_TO_HUB[rawId] || rawId;
       const n = byId[targetId];
       if (!n) return;
@@ -914,17 +972,20 @@ export function SuperpowerCosmos() {
       const childrenIndices = children.map((cId: string) => idIndex[cId]).filter((idx: number | undefined) => idx !== undefined);
 
       focusSet = new Set([i, ...childrenIndices]);
-      galMode = showGallery ? (children.length > 0 ? 'area' : 'node') : null;
-      galNode = showGallery ? targetId : null;
+      galMode = children.length > 0 ? 'area' : 'node';
+      galNode = targetId;
+      const path = NODE_ROUTES.get(targetId);
+      if (updatePath && path) syncPath(path);
 
       setTabsOn();
       renderGallery();
-      if (showGallery && targetId === TRACE_NODE && (keyboardTrace || previewAction)) {
+      if (targetId === TRACE_NODE && (keyboardTrace || previewAction)) {
         galleryEl.querySelector<HTMLElement>('#gallery-close-btn')?.focus({ preventScroll: true });
       }
     }
 
-    function goHome() {
+    function goHome(updatePath = true) {
+      if (updatePath) syncPath('/');
       const restoreTrace = galNode === TRACE_NODE && galleryEl.contains(document.activeElement);
       clearHover();
       touchPreview = false;
@@ -957,22 +1018,24 @@ export function SuperpowerCosmos() {
     }
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
+      if (e.key === 'Escape' && !document.querySelector('.command-palette-overlay')) {
         returnHome();
       } 
     };
     window.addEventListener('keydown', handleKeyDown);
 
-    const handleCosmosFocus = (e: Event) => {
-      const detail = (e as CustomEvent).detail;
-      if (detail && byId[detail]) {
-        hoverId = null;
-        hideTip();
+    routeHandler.current = (path) => {
+      const normalizedPath = path.replace(/\/+$/, "") || "/";
+      if (currentPath === normalizedPath) return;
+      currentPath = normalizedPath;
+      const nodeId = ROUTE_NODES.get(normalizedPath);
+      if (nodeId) {
         userInteracted = true;
-        setFieldFocus(detail);
+        setFieldFocus(nodeId, false);
+      } else {
+        goHome(false);
       }
     };
-    window.addEventListener('cosmos-focus', handleCosmosFocus);
 
     // ── Build Category Tabs ──
     const COSMOS_TABS = [
@@ -1032,6 +1095,7 @@ export function SuperpowerCosmos() {
         galleryBackdrop?.classList.remove('show');
         galleryEl.classList.remove('show');
         galleryEl.innerHTML = '';
+        setGalleryDetails(null);
         return;
       }
       const n = byId[galNode];
@@ -1046,13 +1110,7 @@ export function SuperpowerCosmos() {
       const backLabel = parentId && byId[parentId] ? `Back to ${byId[parentId].name}` : 'Return to Map';
 
       let actionButtons = '';
-      if (n.id === 'skills_hub') {
-        actionButtons = `
-          <a href="/skills" class="genter" style="display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;margin:16px 0 10px;width:100%;text-align:center;background:#00B0CD;color:#06070D;font-weight:700;">
-            📖 Open Full Skills Documentation Page →
-          </a>
-        `;
-      } else if (n.id === 'resume_hub') {
+      if (n.id === 'resume_hub') {
         actionButtons = `
           <div style="display:flex;gap:12px;flex-wrap:wrap;margin:18px 0 10px;">
             <a href="/resume.pdf" download="Naresh_Kumar_Resume.pdf" class="genter" style="flex:1;min-width:160px;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;background:#E84FD0;color:#06070D;font-weight:700;padding:12px 18px;border-radius:12px;box-shadow:0 0 20px rgba(232,79,208,0.45);cursor:pointer;font-size:13.5px;">
@@ -1072,15 +1130,15 @@ export function SuperpowerCosmos() {
       } else if (n.id === 'contacto') {
         actionButtons = `
           <div style="display:flex;gap:10px;flex-wrap:wrap;margin:18px 0 10px;">
-            <a href="mailto:wdnaresh@gmail.com" class="genter" style="flex:1;min-width:140px;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;background:#06D6C4;color:#06070D;font-weight:700;padding:12px 18px;border-radius:12px;box-shadow:0 0 20px rgba(6,214,196,0.35);cursor:pointer;font-size:13.5px;">
+            <a href="${CONTACT_EMAIL}" class="genter" style="flex:1;min-width:140px;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;background:#06D6C4;color:#06070D;font-weight:700;padding:12px 18px;border-radius:12px;box-shadow:0 0 20px rgba(6,214,196,0.35);cursor:pointer;font-size:13.5px;">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
               <span>Email Me</span>
             </a>
-            <a href="https://github.com/Naresh-Kumar17" target="_blank" rel="noopener noreferrer" class="genter" style="flex:1;min-width:140px;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;background:rgba(255,255,255,0.06);border:1.5px solid rgba(255,255,255,0.22);color:#FAFAF7;font-weight:600;padding:12px 18px;border-radius:12px;cursor:pointer;font-size:13.5px;transition:all 0.2s ease;">
+            <a href="${profile.contact.github}" target="_blank" rel="noopener noreferrer" class="genter" style="flex:1;min-width:140px;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;background:rgba(255,255,255,0.06);border:1.5px solid rgba(255,255,255,0.22);color:#FAFAF7;font-weight:600;padding:12px 18px;border-radius:12px;cursor:pointer;font-size:13.5px;transition:all 0.2s ease;">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/></svg>
               <span>GitHub ↗</span>
             </a>
-            <a href="https://www.linkedin.com/in/naresh-kumar-ds" target="_blank" rel="noopener noreferrer" class="genter" style="flex:1;min-width:140px;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;background:rgba(0,176,205,0.12);border:1.5px solid #00B0CD;color:#FAFAF7;font-weight:600;padding:12px 18px;border-radius:12px;cursor:pointer;font-size:13.5px;transition:all 0.2s ease;">
+            <a href="${profile.contact.linkedin}" target="_blank" rel="noopener noreferrer" class="genter" style="flex:1;min-width:140px;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;background:rgba(0,176,205,0.12);border:1.5px solid #00B0CD;color:#FAFAF7;font-weight:600;padding:12px 18px;border-radius:12px;cursor:pointer;font-size:13.5px;transition:all 0.2s ease;">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M19 0h-14c-2.761 0-5 2.239-5 5v14c0 2.761 2.239 5 5 5h14c2.762 0 5-2.239 5-5v-14c0-2.761-2.238-5-5-5zm-11 19h-3v-11h3v11zm-1.5-12.268c-.966 0-1.75-.79-1.75-1.764s.784-1.764 1.75-1.764 1.75.79 1.75 1.764-.783 1.764-1.75 1.764zm13.5 12.268h-3v-5.604c0-3.368-4-3.113-4 0v5.604h-3v-11h3v1.765c1.396-2.586 7-2.777 7 2.476v6.759z"/></svg>
               <span>LinkedIn ↗</span>
             </a>
@@ -1208,55 +1266,6 @@ export function SuperpowerCosmos() {
             </div>
           </div>
         `;
-      } else if (n.id === 'contacto') {
-        customDossierHTML = `
-          <div style="margin:16px 0 12px;display:flex;flex-direction:column;gap:12px;">
-            <a href="mailto:wdnaresh@gmail.com" style="text-decoration:none;display:block;padding:14px;border-radius:10px;background:rgba(6,214,196,0.06);border:1px solid rgba(6,214,196,0.28);transition:all 0.2s ease;">
-              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
-                <span style="font-family:var(--mono);font-size:11px;font-weight:700;color:#06D6C4;text-transform:uppercase;letter-spacing:0.1em;">
-                  01 · Direct Email Inquiries
-                </span>
-                <span style="font-family:var(--mono);font-size:10.5px;color:#06D6C4;font-weight:600;">Send Email ↗</span>
-              </div>
-              <div style="font-size:14px;font-weight:600;color:var(--ink);margin-bottom:3px;font-family:var(--mono);">
-                wdnaresh@gmail.com
-              </div>
-              <p style="font-size:12.5px;line-height:1.5;color:var(--ink2);margin:0;">
-                Reach out directly for internships, collaborative machine learning research, and software engineering opportunities.
-              </p>
-            </a>
-
-            <a href="https://github.com/Naresh-Kumar17" target="_blank" rel="noopener noreferrer" style="text-decoration:none;display:block;padding:14px;border-radius:10px;background:rgba(155,143,255,0.06);border:1px solid rgba(155,143,255,0.28);transition:all 0.2s ease;">
-              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
-                <span style="font-family:var(--mono);font-size:11px;font-weight:700;color:#9B8FFF;text-transform:uppercase;letter-spacing:0.1em;">
-                  02 · GitHub Code & Research Repositories
-                </span>
-                <span style="font-family:var(--mono);font-size:10.5px;color:#9B8FFF;font-weight:600;">Visit GitHub ↗</span>
-              </div>
-              <div style="font-size:14px;font-weight:600;color:var(--ink);margin-bottom:3px;font-family:var(--mono);">
-                github.com/Naresh-Kumar17
-              </div>
-              <p style="font-size:12.5px;line-height:1.5;color:var(--ink2);margin:0;">
-                Review complete open-source codebases for Dataset Doctor, SVM handwritten digit classification, and 60 FPS visual engines.
-              </p>
-            </a>
-
-            <a href="https://www.linkedin.com/in/naresh-kumar-ds" target="_blank" rel="noopener noreferrer" style="text-decoration:none;display:block;padding:14px;border-radius:10px;background:rgba(0,176,205,0.06);border:1px solid rgba(0,176,205,0.28);transition:all 0.2s ease;">
-              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
-                <span style="font-family:var(--mono);font-size:11px;font-weight:700;color:#00B0CD;text-transform:uppercase;letter-spacing:0.1em;">
-                  03 · Professional Network & Research
-                </span>
-                <span style="font-family:var(--mono);font-size:10.5px;color:#00B0CD;font-weight:600;">Connect ↗</span>
-              </div>
-              <div style="font-size:14px;font-weight:600;color:var(--ink);margin-bottom:3px;font-family:var(--mono);">
-                linkedin.com/in/naresh-kumar-ds
-              </div>
-              <p style="font-size:12.5px;line-height:1.5;color:var(--ink2);margin:0;">
-                Connect for academic discussions, engineering updates, and collaborative research in predictive machine learning.
-              </p>
-            </a>
-          </div>
-        `;
       }
 
       const skillsHTML = n.skills && n.skills.length > 0 && n.id !== 'skills_hub'
@@ -1279,14 +1288,14 @@ export function SuperpowerCosmos() {
       else if (n.id === 'resume_hub') sectionLabel = 'Curriculum Vitae';
 
       const cardsHTML = items.map((m: any) => `
-        <div class="gcard" data-go="${m.id}" style="--cc:${COLOR[m.region]}" title="${m.name}">
+        <button type="button" class="gcard" data-go="${m.id}" style="--cc:${COLOR[m.region]}" title="${m.name}">
           <span class="gdot" style="background:${COLOR[m.region]};box-shadow:0 0 6px ${COLOR[m.region]}"></span>
-          <div class="gcc">
+          <span class="gcc">
             <span class="gcn">${m.name}</span>
             <span class="gcs">${m.kicker || RLAB[m.region]}</span>
-          </div>
-          <span class="gco">→</span>
-        </div>
+          </span>
+          <span class="gco" aria-hidden="true">→</span>
+        </button>
       `).join('');
 
       galleryEl.innerHTML = `
@@ -1307,21 +1316,7 @@ export function SuperpowerCosmos() {
         <div class="gdesc">${n.sum || n.body || ''}</div>
         ${customDossierHTML}
         ${actionButtons}
-        ${n.id === 'growth' ? `
-          <details class="project-browser">
-            <summary>Browse Projects</summary>
-            <label>
-              <span>Category</span>
-              <select>
-                <option value="all">All projects</option>
-                <option value="data-science">Data Science</option>
-                <option value="machine-learning">Machine Learning</option>
-                <option value="web">Web Development</option>
-              </select>
-            </label>
-            <ul aria-label="Projects"></ul>
-          </details>
-        ` : ''}
+        <div class="cosmos-details-mount"></div>
         ${skillsHTML}
         ${items.length > 0 ? `<div class="gcaplab">${sectionLabel} (${items.length})</div><div class="gcards-grid">${cardsHTML}</div>` : ''}
       `;
@@ -1331,10 +1326,12 @@ export function SuperpowerCosmos() {
         closeBtn.onclick = () => goHome();
       }
 
-      galleryEl.querySelectorAll('[data-go]').forEach((card: any) => {
+      galleryEl.querySelectorAll<HTMLButtonElement>('button[data-go]').forEach((card) => {
+        const target = card.dataset.go;
+        if (!target) return;
         card.onclick = () => {
-          const target = card.dataset.go;
           setFieldFocus(target);
+          galleryEl.querySelector<HTMLButtonElement>('#gallery-close-btn')?.focus({ preventScroll: true });
         };
       });
       galleryEl.querySelectorAll('[data-back]').forEach((btn: any) => {
@@ -1347,43 +1344,17 @@ export function SuperpowerCosmos() {
         };
       });
 
-      const browser = galleryEl.querySelector('.project-browser');
-      if (browser) {
-        const list = browser.querySelector('ul')!;
-        const filter = browser.querySelector('select')!;
-        const rows = projects.map(project => {
-          const item = document.createElement('li');
-          const link = document.createElement('a');
-          const path = '/projects/' + encodeURIComponent(project.id);
-          link.href = path;
-          link.textContent = project.title;
-          link.onclick = event => {
-            if (event.button !== 0 || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
-            event.preventDefault();
-            navigate(path);
-          };
-          item.append(link);
-          const nodeId = PROJECT_NODES[project.id];
-          if (nodeId && byId[nodeId]) {
-            const locate = document.createElement('button');
-            locate.type = 'button';
-            locate.textContent = 'Show on map';
-            locate.setAttribute('aria-label', 'Show ' + project.title + ' on map');
-            locate.onclick = () => {
-              setFieldFocus(nodeId, false);
-              tabsEl.querySelector<HTMLButtonElement>('[data-tab-id="projects"]')?.focus({ preventScroll: true });
-            };
-            item.append(locate);
-          }
-          list.append(item);
-          return { item, category: project.category };
-        });
-        filter.onchange = () => {
-          for (const { item, category } of rows) {
-            item.hidden = filter.value !== 'all' && category !== filter.value;
-          }
-        };
-      }
+      galleryEl.scrollTop = 0;
+      const target = galleryEl.querySelector<HTMLElement>('.cosmos-details-mount')!;
+      setGalleryDetails({
+        nodeId: n.id,
+        target,
+        onSelectProject: (id) => {
+          const nodeId = PROJECT_NODES[id];
+          if (nodeId) setFieldFocus(nodeId);
+        },
+        onShowResume: () => setFieldFocus('resume_hub'),
+      });
     }
 
     // ── Main Frame Animation Loop ──
@@ -1831,9 +1802,13 @@ export function SuperpowerCosmos() {
       interaction.abort();
       window.removeEventListener('resize', resize);
       window.removeEventListener('keydown', handleKeyDown);
-      window.removeEventListener('cosmos-focus', handleCosmosFocus);
+      routeHandler.current = null;
     };
-  }, [navigate]);
+  }, []);
+
+  useEffect(() => {
+    routeHandler.current?.(pathname);
+  }, [pathname]);
 
   return (
     <div ref={containerRef} className="superpower-cosmos-wrapper">
@@ -1897,8 +1872,17 @@ export function SuperpowerCosmos() {
 
       {/* ── Immersive Centered Glass Modal (#gallery-backdrop > #gallery) ── */}
       <div id="gallery-backdrop" className="gallery-backdrop">
-        <aside id="gallery" />
+        <aside id="gallery" aria-label="Cosmos node details" />
       </div>
+      {galleryDetails && createPortal(
+        <CosmosNodeDetails
+          nodeId={galleryDetails.nodeId}
+          project={PROJECTS_BY_NODE.get(galleryDetails.nodeId)}
+          onSelectProject={galleryDetails.onSelectProject}
+          onShowResume={galleryDetails.onShowResume}
+        />,
+        galleryDetails.target,
+      )}
 
       {/* ── Interactive HUD Controls (Easy to Use) ── */}
       <div className="cosmos-hud">

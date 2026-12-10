@@ -1,70 +1,14 @@
 import { useState, useEffect } from 'react';
-import { BrowserRouter as Router, Routes, Route, useLocation } from 'react-router-dom';
-import { AnimatePresence, motion } from 'motion/react';
+import { BrowserRouter as Router } from 'react-router-dom';
 import { ThemeProvider } from './contexts/ThemeProvider';
 import { I18nProvider } from './contexts/I18nProvider';
-import { Navbar } from './components/Navbar';
-import { Footer } from './components/Footer';
 import { CommandPalette } from './components/CommandPalette';
-import { ScrollToTop } from './components/ScrollToTop';
 import { CursorGlow } from './components/CursorGlow';
-
-import { HomePage } from './pages/HomePage';
-import { AboutPage } from './pages/AboutPage';
-import { SkillsPage } from './pages/SkillsPage';
-import { ProjectsPage } from './pages/ProjectsPage';
-import { ProjectDetailPage } from './pages/ProjectDetailPage';
-import { EducationPage } from './pages/EducationPage';
-
-import { ResumePage } from './pages/ResumePage';
-import { ContactPage } from './pages/ContactPage';
-import { NotFoundPage } from './pages/NotFoundPage';
-
+import { SuperpowerCosmos } from './components/SuperpowerCosmos';
 import './App.css';
-
-/**
- * Animated route wrapper that provides smooth page transitions.
- */
-function AnimatedRoutes() {
-  const location = useLocation();
-
-  return (
-    <AnimatePresence mode="wait">
-      <motion.div
-        key={location.pathname}
-        initial={{ opacity: 0, y: 24, scale: 0.985, filter: 'blur(8px)' }}
-        animate={{ opacity: 1, y: 0, scale: 1, filter: 'blur(0px)' }}
-        exit={{ opacity: 0, y: -16, scale: 0.995, filter: 'blur(6px)' }}
-        transition={{
-          type: 'spring',
-          stiffness: 280,
-          damping: 28,
-          mass: 0.45,
-          filter: { type: 'tween', duration: 0.2, ease: 'easeOut' },
-        }}
-        style={{ willChange: 'transform, opacity, filter' }}
-      >
-        <Routes location={location}>
-          <Route path="/about" element={<AboutPage />} />
-          <Route path="/skills" element={<SkillsPage />} />
-          <Route path="/projects" element={<ProjectsPage />} />
-          <Route path="/projects/:id" element={<ProjectDetailPage />} />
-          <Route path="/education" element={<EducationPage />} />
-
-          <Route path="/resume" element={<ResumePage />} />
-          <Route path="/contact" element={<ContactPage />} />
-          <Route path="*" element={<NotFoundPage />} />
-        </Routes>
-      </motion.div>
-    </AnimatePresence>
-  );
-}
 
 function AppContent() {
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
-  const location = useLocation();
-  const isHome = location.pathname === '/';
-  const isResume = location.pathname === '/resume';
 
   // Global keyboard shortcut for Command Palette (Ctrl+K or Cmd+K)
   useEffect(() => {
@@ -80,17 +24,9 @@ function AppContent() {
   }, []);
 
   return (
-    <div className={`app ${isHome ? 'app--map-active' : ''}`}>
-      <ScrollToTop />
+    <div className="app">
       <CursorGlow />
-      {!isHome && !isResume && <Navbar onOpenCommandPalette={() => setCommandPaletteOpen(true)} />}
-
-      <div className={isHome ? 'main-content main-content--fullscreen' : 'main-content'}>
-        {isHome ? <HomePage /> : <AnimatedRoutes />}
-      </div>
-
-      {!isHome && !isResume && <Footer />}
-
+      <SuperpowerCosmos />
       {commandPaletteOpen && <CommandPalette onClose={() => setCommandPaletteOpen(false)} />}
     </div>
   );

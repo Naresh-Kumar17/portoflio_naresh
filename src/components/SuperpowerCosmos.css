@@ -215,6 +215,53 @@ body.light .gnav{background:rgba(255,255,255,.65);border-color:rgba(0,0,0,.25);c
 #gallery .gcaplab::after{content:"";flex:1;height:1px;background:rgba(255,255,255,.1)}
 #gallery .gcard{position:relative;display:flex;align-items:center;gap:11px;padding:9px 11px 9px 13px;border-radius:11px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.06);cursor:pointer;margin-bottom:8px;transition:.16s;animation:gin .42s both}
 #gallery .gcard:hover{border-color:var(--cc);background:rgba(255,255,255,.05);transform:translateX(-2px)}
+#gallery button.gcard{width:100%;text-align:start}
+#gallery button.gcard:focus-visible{outline:2px solid var(--cc);outline-offset:3px}
+
+.cosmos-details {
+  display: grid;
+  gap: 14px;
+  margin-block: 16px;
+  color: var(--ink2);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.cosmos-details p { margin: 0; }
+.cosmos-details a { color: var(--cc); }
+.cosmos-details section,
+.cosmos-details details {
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--cc) 25%, transparent);
+  border-radius: 12px;
+}
+
+.cosmos-details h2,
+.cosmos-details summary {
+  margin: 0 0 6px;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.cosmos-details summary { cursor: pointer; }
+.cosmos-details ul { margin: 6px 0 0; padding-inline-start: 20px; }
+.cosmos-details ul.cosmos-details__tags,
+.cosmos-details__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.cosmos-details__tags li {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--cc) 12%, transparent);
+  font-family: var(--mono);
+  font-size: 11px;
+}
 #gallery .gcard .gdot{position:absolute;left:-6px;top:50%;width:11px;height:11px;border-radius:50%;background:var(--cc);box-shadow:0 0 11px var(--cc);border:2px solid #07090f;transform:translateY(-50%)}
 #gallery .gcard .gth{width:62px;height:62px;flex:none;border-radius:9px;overflow:hidden;position:relative;background:radial-gradient(120% 120% at 30% 20%,color-mix(in srgb,var(--cc) 36%,transparent),rgba(255,255,255,.03))}
 #gallery .gcard .gth img,#gallery .gcard .gth video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
@@ -590,44 +637,4 @@ body.origen #gallery{opacity:0!important;transform:translateX(40px) scale(.97);p
 .gallery-backdrop.trace-opening {
   background: rgba(8, 7, 16, .35);
   backdrop-filter: none;
-}
-
-.project-browser {
-  margin-block: 16px;
-  padding: 12px;
-  color: var(--ink);
-  border: 1px solid color-mix(in srgb, var(--cc) 55%, transparent);
-  border-radius: 12px;
-}
-
-.project-browser summary {
-  cursor: pointer;
-  font-weight: 700;
-}
-
-.project-browser label,
-.project-browser li {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px 16px;
-}
-
-.project-browser label { margin-block: 12px; }
-.project-browser ul { list-style: none; padding: 0; margin: 0; }
-.project-browser li { padding-block: 8px; border-top: 1px solid color-mix(in srgb, var(--ink) 21%, transparent); }
-.project-browser li[hidden] { display: none; }
-.project-browser a { color: inherit; text-underline-offset: 3px; }
-
-.project-browser select,
-.project-browser button {
-  min-height: 36px;
-  max-width: 100%;
-  padding: 4px 9px;
-  color: inherit;
-  font: inherit;
-  background: var(--bg);
-  border: 1px solid color-mix(in srgb, var(--ink) 42%, transparent);
-  border-radius: 6px;
 }

@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { Search, ArrowRight, Moon, Sun, Globe, ExternalLink } from 'lucide-react';
 import { useI18n } from '../contexts/I18nContext';
 import { useTheme } from '../contexts/ThemeContext';
@@ -25,7 +25,6 @@ export function CommandPalette({ onClose }: CommandPaletteProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
-  const location = useLocation();
   const { t, locale, setLocale } = useI18n();
   const { theme, toggleTheme } = useTheme();
 
@@ -37,14 +36,7 @@ export function CommandPalette({ onClose }: CommandPaletteProps) {
         id: 'nav-skills',
         label: t('nav.skills'),
         icon: <ArrowRight size={16} />,
-        action: () => {
-          if (location.pathname === '/') {
-            window.dispatchEvent(new CustomEvent('cosmos-focus', { detail: 'skills_hub' }));
-          } else {
-            navigate('/skills');
-          }
-          onClose();
-        },
+        action: () => { navigate('/skills'); onClose(); },
         category: 'Navigation',
       },
       { id: 'nav-projects', label: t('nav.projects'), icon: <ArrowRight size={16} />, action: () => { navigate('/projects'); onClose(); }, category: 'Navigation' },
@@ -53,14 +45,7 @@ export function CommandPalette({ onClose }: CommandPaletteProps) {
         id: 'nav-resume',
         label: t('nav.resume'),
         icon: <ArrowRight size={16} />,
-        action: () => {
-          if (location.pathname === '/') {
-            window.dispatchEvent(new CustomEvent('cosmos-focus', { detail: 'resume_hub' }));
-          } else {
-            navigate('/resume');
-          }
-          onClose();
-        },
+        action: () => { navigate('/resume'); onClose(); },
         category: 'Navigation',
       },
       { id: 'nav-contact', label: t('nav.contact'), icon: <ArrowRight size={16} />, action: () => { navigate('/contact'); onClose(); }, category: 'Navigation' },
@@ -107,7 +92,7 @@ export function CommandPalette({ onClose }: CommandPaletteProps) {
     ];
 
     return [...navCommands, ...liveDemoCommands, ...projectCommands, ...actionCommands];
-  }, [navigate, location.pathname, onClose, t, theme, toggleTheme, locale, setLocale]);
+  }, [navigate, onClose, t, theme, toggleTheme, locale, setLocale]);
 
   const filteredCommands = useMemo(() => {
     if (!query.trim()) return commands;
@@ -129,10 +114,10 @@ export function CommandPalette({ onClose }: CommandPaletteProps) {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'ArrowDown') {
         e.preventDefault();
-        setSelectedIndex((prev) => (prev + 1) % filteredCommands.length);
+        if (filteredCommands.length) setSelectedIndex((prev) => (prev + 1) % filteredCommands.length);
       } else if (e.key === 'ArrowUp') {
         e.preventDefault();
-        setSelectedIndex((prev) => (prev - 1 + filteredCommands.length) % filteredCommands.length);
+        if (filteredCommands.length) setSelectedIndex((prev) => (prev - 1 + filteredCommands.length) % filteredCommands.length);
       } else if (e.key === 'Enter') {
         e.preventDefault();
         if (filteredCommands[selectedIndex]) {
