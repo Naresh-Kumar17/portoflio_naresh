@@ -267,14 +267,14 @@ const NARESH_DB = {
       z: 0.2,
       labelPos: "right",
       kicker: "Machine Learning Project",
-      sum: "Risk prediction pipeline predicting traffic collision injury severity with SMOTE class rebalancing.",
-      body: "Tackled severe class imbalance using SMOTE and feature engineering across environmental and geometric conditions to maximize recall on critical incidents.",
+      sum: "Predicting injury severity in reported UK crashes using road, weather, lighting, and time features.",
+      body: "A Random Forest and a Decision Tree classify injury severity on a balanced sample of UK crash records.",
       cap: "Road Accident Severity",
       url: "https://github.com/Naresh-Kumar17/Road-Accident-Severity",
       urlLabel: "View on GitHub ↗",
       role: "Lead Developer",
       duration: "2025 · Completed",
-      skills: [["Python", "core"], ["pandas", "core"], ["SMOTE", "core"], ["Risk Classification", "core"]]
+      skills: [["Python", "core"], ["pandas", "core"], ["Random Forest", "core"], ["Severity Classification", "core"]]
     },
 
     /* ── PROJECT SPOKE 3: STRAIGHT DOWN → DATA SCIENCE ── */

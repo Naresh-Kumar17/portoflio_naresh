@@ -61,17 +61,17 @@ export const projects: Project[] = [
     shortDescription:
       'Machine learning framework predicting traffic collision severity based on environmental conditions, road geometry, and temporal factors.',
     longDescription:
-      'Built a risk prediction pipeline analyzing road accident records. Tackled severe class imbalance using SMOTE and class-weighting, engineered spatial/temporal interaction terms, and trained gradient boosted decision trees and ensemble classifiers to predict injury severity levels.',
+      'Compared a Decision Tree and a Random Forest on 20,000 UK injury crashes from STATS19. The models classify reported injuries as slight or severe using road, weather, lighting, and time features. The study uses a balanced sample and a stratified holdout split.',
     category: 'machine-learning',
     technologies: ['Python', 'pandas', 'scikit-learn', 'Feature Engineering', 'Classification'],
     github: 'https://github.com/Naresh-Kumar17/Road-Accident-Severity',
     insights: [
-      'Lighting conditions, weather severity, and junction geometry emerged as primary predictors of severe injury',
-      'Threshold tuning on class probabilities achieved significantly higher recall on critical severity incidents',
+      'Number of vehicles, hour, and speed limit ranked highest in the Random Forest.',
+      'The forest found more severe cases than the tree, with about 60% overall holdout accuracy.',
     ],
     learnings: [
-      'Techniques for high-dimensional categorical encoding and target encoding',
-      'Balancing precision and recall trade-offs for high-consequence safety predictions',
+      'One-hot encoding after splitting the data and aligning the test columns with the training columns.',
+      'Interpreting model scores and precision–recall trade-offs on a balanced crash sample.',
     ],
     date: '2025',
   },

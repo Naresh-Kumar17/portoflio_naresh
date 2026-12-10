@@ -6,6 +6,7 @@ import { DataVisualizer } from './DataVisualizer';
 import { DatasetDoctorDemo } from './DatasetDoctorDemo';
 import { DigitDrawingDemo } from './DigitDrawingDemo';
 import { AirQualityForecastDemo } from './AirQualityForecastDemo';
+import { RoadSeverityDemo } from './RoadSeverityDemo';
 
 interface CosmosNodeDetailsProps {
   nodeId: string;
@@ -27,6 +28,7 @@ export function CosmosNodeDetails({ nodeId, project, onSelectProject, onShowResu
         {project.id === 'dataset-doctor' && <DatasetDoctorDemo />}
         {project.id === 'svm-handwritten-digits' && <DigitDrawingDemo />}
         {project.id === 'air-quality-forecasting' && <AirQualityForecastDemo />}
+        {project.id === 'road-accident-severity' && <RoadSeverityDemo />}
         {project.insights?.length ? (
           <section>
             <h2>Key findings</h2>

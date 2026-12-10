@@ -1,0 +1,74 @@
+.road-severity-demo {
+  display: grid;
+  gap: 12px;
+  background: color-mix(in srgb, var(--cc) 8%, transparent);
+}
+
+.road-severity-demo__controls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(154px, 100%), 1fr));
+  gap: 10px;
+}
+
+.road-severity-demo__controls label {
+  display: grid;
+  gap: 5px;
+  color: var(--ink);
+  font-size: 12px;
+}
+
+.road-severity-demo__controls select {
+  width: 100%;
+  min-height: 37px;
+  padding: 5px 8px;
+  border: 1px solid color-mix(in srgb, var(--ink) 30%, transparent);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+}
+
+.road-severity-demo__controls select:focus-visible {
+  outline: 2px solid var(--cc);
+  outline-offset: 2px;
+}
+
+.road-severity-demo__result {
+  --road-slight: #4fb5e3;
+  --road-severe: #f9b65e;
+  display: grid;
+  gap: 6px;
+  padding: 10px;
+  border: 1px solid color-mix(in srgb, var(--ink) 18%, transparent);
+  border-radius: 8px;
+}
+
+.road-severity-demo__result p strong {
+  color: var(--ink);
+  margin-inline-start: 7px;
+}
+
+.road-severity-demo__score {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: 12px;
+}
+
+.road-severity-demo__bar {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--road-severe);
+}
+
+.road-severity-demo__bar span {
+  display: block;
+  height: 100%;
+  background: var(--road-slight);
+}
+
+.road-severity-demo__note {
+  font-size: 12px;
+}
