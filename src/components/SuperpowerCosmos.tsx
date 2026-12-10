@@ -1299,16 +1299,11 @@ export function SuperpowerCosmos() {
       `).join('');
 
       galleryEl.innerHTML = `
-        <div class="ghead" style="display:flex;align-items:center;justify-content:space-between;width:100%;margin-bottom:16px;">
-          <div style="display:flex;align-items:center;gap:10px;">
-            <button class="gback" data-back="true">
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
-              ${backLabel}
-            </button>
-            <span class="gchip" style="background:${acc}22;color:${acc};border:1px solid ${acc}55;">
-              ${n.kicker || RLAB[n.region]}
-            </span>
-          </div>
+        <div class="ghead">
+          <button class="gback" type="button" data-back="true">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+            ${backLabel}
+          </button>
           <button id="gallery-close-btn" class="gclose" type="button" aria-label="Close" title="Return to Cosmos (Esc)">✕</button>
         </div>
 
