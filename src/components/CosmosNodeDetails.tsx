@@ -4,6 +4,7 @@ import { getRelatedProjects, type Project } from '../data/projects';
 import { skillCategories } from '../data/skills';
 import { DataVisualizer } from './DataVisualizer';
 import { DatasetDoctorDemo } from './DatasetDoctorDemo';
+import { DigitDrawingDemo } from './DigitDrawingDemo';
 
 interface CosmosNodeDetailsProps {
   nodeId: string;
@@ -23,6 +24,7 @@ export function CosmosNodeDetails({ nodeId, project, onSelectProject, onShowResu
         </ul>
         {project.demo && <a href={project.demo} target="_blank" rel="noopener noreferrer">Open live demo ↗</a>}
         {project.id === 'dataset-doctor' && <DatasetDoctorDemo />}
+        {project.id === 'svm-handwritten-digits' && <DigitDrawingDemo />}
         {project.insights?.length ? (
           <section>
             <h2>Key findings</h2>
