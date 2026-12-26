@@ -16,6 +16,58 @@ interface DrawnLabelBox {
   y2: number;
 }
 
+// Never cover a node or an earlier label. Prefer a nearby clear path,
+// then fall back to an opaque pill across a filament in dense views.
+function placeLabel(
+  id: string, preferred: string, node: FilamentOccluder, width: number, height: number,
+  nodes: FilamentOccluder[], labels: DrawnLabelBox[], segments: number[], W: number, hudTop: number,
+) {
+  const { x, y, radius } = node;
+  let fallback: DrawnLabelBox | undefined;
+  const sides = new Set([preferred, 'top', 'bottom', 'left', 'right',
+    'top-start', 'top-end', 'bottom-start', 'bottom-end']);
+  for (const gap of [10, 22, 38, 56, 78, 98]) {
+    for (const side of sides) {
+      const alignedX = side.endsWith('-start') ? x : side.endsWith('-end') ? x - width : x - width / 2;
+      const x1 = side === 'left' ? x - radius - gap - width :
+        side === 'right' ? x + radius + gap : Math.max(6, Math.min(W - width - 6, alignedX));
+      const y1 = side.startsWith('top') ? y - radius - gap - height :
+        side.startsWith('bottom') ? y + radius + gap : y - height / 2;
+      const x2 = x1 + width, y2 = y1 + height;
+      if (x1 < 6 || x2 > W - 6 || y1 < (W <= 760 ? 96 : 58) || y2 > hudTop - 6) continue;
+      if (W > 1100 && x1 < 264 && y1 < 240) continue;
+      if (labels.some(b => x1 < b.x2 + 5 && x2 > b.x1 - 5 &&
+        y1 < b.y2 + 5 && y2 > b.y1 - 5)) continue;
+      // Include the square bounds of each node's hit area and focus ring.
+      if (nodes.some(n => x1 < n.x + n.radius + 8 && x2 > n.x - n.radius - 8 &&
+        y1 < n.y + n.radius + 8 && y2 > n.y - n.radius - 8)) continue;
+      // Reject leaders that would run through another node.
+      const dx = Math.max(x1, Math.min(x, x2)) - x;
+      const dy = Math.max(y1, Math.min(y, y2)) - y;
+      const length2 = dx * dx + dy * dy;
+      if (length2 > (radius + 30) ** 2 && nodes.some(n => {
+        if (n === node) return false;
+        const t = Math.max(0, Math.min(1, ((n.x - x) * dx + (n.y - y) * dy) / length2));
+        return (x + t * dx - n.x) ** 2 + (y + t * dy - n.y) ** 2 < (n.radius + 2) ** 2;
+      })) continue;
+      const box = { id, x1, y1, x2, y2 };
+      fallback ??= box;
+      let crosses = false;
+      for (let j = 0; j < segments.length; j += 4) {
+        const ax = segments[j], ay = segments[j + 1];
+        const bx = segments[j + 2], by = segments[j + 3];
+        if (Math.max(ax, bx) >= x1 - 3 && Math.min(ax, bx) <= x2 + 3 &&
+          Math.max(ay, by) >= y1 - 3 && Math.min(ay, by) <= y2 + 3) {
+          crosses = true;
+          break;
+        }
+      }
+      if (!crosses) return box;
+    }
+  }
+  return fallback;
+}
+
 /* ── Naresh Kumar Data Science Constellation Dataset ── */
 const NARESH_DB = {
   N: [
@@ -286,7 +338,7 @@ const NARESH_DB = {
       y: -28.0,
       r: 1.35,
       z: 0.15,
-      labelPos: "bottom",
+      labelPos: "top",
       kicker: "Project Category 03",
       sum: "Time-series forecasting, leak-free ML remediation, trend decomposition, and automated quality platforms.",
       body: "Data science workflows analyzing particulate matter, meteorological variables, and leak-free remediation algorithms.",
@@ -532,6 +584,8 @@ export function SuperpowerCosmos() {
       };
     });
     const selectedFilaments = new Int16Array(5);
+    const pathSegments: number[] = [];
+    const hubIds = new Set(Object.values(REGION_TO_HUB));
     const masks: FilamentOccluder[] = N.map(() => ({ x: 0, y: 0, depth: 1, radius: 0 }));
     const nodeLight = new Float32Array(N.length);
     const flashAt = new Float64Array(N.length).fill(-Infinity);
@@ -599,7 +653,11 @@ export function SuperpowerCosmos() {
     let W = window.innerWidth, H = window.innerHeight;
     let quality = W <= 760 ? 1 : 2;
     let frameTime = 1 / 60, qualityTime = 0;
-    let SC = 1, LBL = 1;
+    let SC = 1, LBL = 1, portrait = false, nodeScale = 18;
+    const hud = root.querySelector<HTMLElement>('.cosmos-hud')!;
+    let hudTop = 0;
+    const hudObserver = new ResizeObserver(() => { hudTop = hud.offsetTop; });
+    hudObserver.observe(hud);
 
     // Origin center: Centered directly on Naresh at (0, 0)
     const cx0 = 6.0;
@@ -613,9 +671,12 @@ export function SuperpowerCosmos() {
       c.width = Math.round(W * ratio);
       c.height = Math.round(H * ratio);
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-      const span = W <= 760 ? 1.6 : 2.15;
+      hudTop = hud.offsetTop;
+      portrait = W <= 760 && H > W * 1.2;
+      nodeScale = W <= 760 ? Math.min(18, W / 30) : 18;
+      const span = portrait ? 1.72 : 2.15;
       SC = Math.min(W, H) / (orgR * span);
-      LBL = W <= 760 ? 1.2 : 1;
+      LBL = W <= 760 ? 1.05 : 1;
     }
     window.addEventListener('resize', resize);
     resize();
@@ -707,8 +768,9 @@ export function SuperpowerCosmos() {
       const z2 = y * sp + z1 * cp;
       const persp = cameraDistance / Math.max(30, cameraDistance - z2);
       const scale = SC * curBr * Math.max(0.2, camZoom * userZoom * persp);
-      out[0] = W * fieldCX + x1 * scale;
-      out[1] = H / 2 - y1 * scale;
+      // Turn the constellation down the long axis on phones.
+      out[0] = W * fieldCX + (portrait ? y1 : x1) * scale;
+      out[1] = H / 2 + (portrait ? x1 : -y1) * scale;
       out[2] = persp;
       return out;
     }
@@ -719,8 +781,8 @@ export function SuperpowerCosmos() {
     function screenToWorld(reference: WorldPoint, x: number, y: number, out: WorldPoint) {
       const [sx, screenY, persp] = proj(reference.x, reference.y, reference.z, projection);
       const scale = SC * curBr * Math.max(0.2, camZoom * userZoom * persp);
-      const dx = (x - sx) / scale;
-      const dy = (screenY - y) / scale;
+      const dx = (portrait ? y - screenY : x - sx) / scale;
+      const dy = (portrait ? x - sx : screenY - y) / scale;
       const dz = -dy * sp;
       out.x = reference.x + dx * cy + dz * sy;
       out.y = reference.y + dy * cp;
@@ -892,7 +954,7 @@ export function SuperpowerCosmos() {
       for (const node of N) {
         const [sx, sy, depth] = proj(node.x, node.y, node.z);
         const distance = Math.hypot(x - sx, y - sy);
-        const radius = direct ? Math.max(14, node.r * 18 * camZoom * userZoom * depth) : Math.max(32, node.r * 22 * userZoom);
+        const radius = direct ? Math.max(14, node.r * nodeScale * camZoom * userZoom * depth) : Math.max(32, node.r * 22 * userZoom);
         if (distance <= radius && distance < best) {
           closest = node;
           best = distance;
@@ -1421,7 +1483,7 @@ export function SuperpowerCosmos() {
       galleryBackdrop.classList.toggle('trace-opening', opening);
       const traceNode = byId[TRACE_NODE];
       const [traceX, traceY, traceDepth] = proj(traceNode.x, traceNode.y, traceNode.z);
-      const traceRadius = Math.max(4, traceNode.r * 18 * camZoom * userZoom * traceDepth);
+      const traceRadius = Math.max(12, traceNode.r * nodeScale * camZoom * userZoom * traceDepth);
       traceButton.style.transform = `translate(${traceX - traceRadius}px, ${traceY - traceRadius}px)`;
       traceButton.style.width = traceButton.style.height = 2 * traceRadius + 'px';
       tracePreview.hidden = !traceFocused;
@@ -1539,7 +1601,7 @@ export function SuperpowerCosmos() {
         mask.x = x;
         mask.y = y;
         mask.depth = depth;
-        mask.radius = Math.max(4, n.r * 18 * camZoom * userZoom * depth);
+        mask.radius = Math.max(n.id === TRACE_NODE ? 12 : 4, n.r * nodeScale * camZoom * userZoom * depth);
         ctx.beginPath();
         ctx.arc(x, y, mask.radius, 0, Math.PI * 2);
         ctx.fill();
@@ -1547,13 +1609,14 @@ export function SuperpowerCosmos() {
 
       ctx.save();
       ctx.globalCompositeOperation = LITE ? 'source-over' : 'lighter';
+      pathSegments.length = 0;
       for (const edge of filaments) {
-        edge.draw(ctx, proj, masks, t, quality, LITE, reduced, 1);
+        edge.draw(ctx, proj, masks, t, quality, LITE, reduced, 1, pathSegments);
       }
       ctx.restore();
 
       // 5. Draw Nodes & Labels with dynamic collision avoidance
-      const HUB_IDS = new Set(Object.values(REGION_TO_HUB));
+
       const drawnLabels: DrawnLabelBox[] = [];
       for (let i = 0; i < N.length; i++) {
         const n = N[i] as any;
@@ -1607,8 +1670,8 @@ export function SuperpowerCosmos() {
         ctx.fillStyle = col;
         ctx.fill();
 
-        // Node Label with dynamic collision avoidance (never overlaps)
-        const isHub = HUB_IDS.has(n.id);
+        // Place labels in projected screen coordinates
+        const isHub = hubIds.has(n.id);
         const isCategoryFocused = fieldSel && fieldSel !== 'naresh';
         const shouldShowLabel =
           isHub ||
@@ -1630,77 +1693,35 @@ export function SuperpowerCosmos() {
           const textH = fontSize;
           const padX = 6, padY = 3.5;
 
-          const preferredPos = (n as any).labelPos || (n.x < -2 ? 'left' : 'right');
-          const candidatePositions = [preferredPos, 'top', 'bottom', 'right', 'left'];
-
-          let chosenBox = { boxX: 0, boxY: 0, textX: 0, textY: 0, align: 'left' as CanvasTextAlign };
-          let foundNonOverlapping = false;
-
-          for (const pos of candidatePositions) {
-            let bX = 0, bY = 0, tX = 0, tY = 0, al: CanvasTextAlign = 'left';
-            if (pos === 'top') {
-              bX = sx - textW / 2 - padX;
-              bY = sy - R - textH - padY * 2 - 6;
-              tX = sx;
-              tY = sy - R - textH / 2 - padY - 6;
-              al = 'center';
-            } else if (pos === 'bottom') {
-              bX = sx - textW / 2 - padX;
-              bY = sy + R + 6;
-              tX = sx;
-              tY = sy + R + 6 + textH / 2 + padY;
-              al = 'center';
-            } else if (pos === 'left') {
-              bX = sx - R - 8 - textW - padX * 2;
-              bY = sy - textH / 2 - padY;
-              tX = sx - R - 8 - padX;
-              tY = sy;
-              al = 'right';
-            } else {
-              bX = sx + R + 8 - padX;
-              bY = sy - textH / 2 - padY;
-              tX = sx + R + 8;
-              tY = sy;
-              al = 'left';
-            }
-
-            const candidateRect = {
-              id: n.id,
-              x1: bX,
-              y1: bY,
-              x2: bX + textW + padX * 2,
-              y2: bY + textH + padY * 2,
-            };
-
-            const collides = drawnLabels.some((prev: DrawnLabelBox) =>
-              !(candidateRect.x2 + 4 < prev.x1 ||
-                candidateRect.x1 - 4 > prev.x2 ||
-                candidateRect.y2 + 4 < prev.y1 ||
-                candidateRect.y1 - 4 > prev.y2)
-            );
-
-            if (!collides) {
-              chosenBox = { boxX: bX, boxY: bY, textX: tX, textY: tY, align: al };
-              drawnLabels.push(candidateRect);
-              foundNonOverlapping = true;
-              break;
-            }
+          const width = textW + padX * 2;
+          const height = textH + padY * 2;
+          const box = placeLabel(n.id, n.labelPos, masks[i], width, height,
+            masks, drawnLabels, pathSegments, W, hudTop);
+          if (!box) {
+            ctx.restore();
+            continue;
           }
-
-          if (!foundNonOverlapping) {
-            const bX = sx + R + 8 - padX;
-            const bY = sy - textH / 2 - padY + (drawnLabels.length % 2 === 0 ? 14 : -14);
-            const tX = sx + R + 8;
-            const tY = bY + padY + textH / 2;
-            chosenBox = { boxX: bX, boxY: bY, textX: tX, textY: tY, align: 'left' };
-            drawnLabels.push({ id: n.id, x1: bX, y1: bY, x2: bX + textW + padX * 2, y2: bY + textH + padY * 2 });
+          drawnLabels.push(box);
+          // A short leader keeps displaced labels associated with their node.
+          const anchorX = Math.max(box.x1, Math.min(sx, box.x2));
+          const anchorY = Math.max(box.y1, Math.min(sy, box.y2));
+          const distance = Math.hypot(anchorX - sx, anchorY - sy);
+          if (distance > R + 30) {
+            ctx.beginPath();
+            ctx.moveTo(sx + (anchorX - sx) * R / distance, sy + (anchorY - sy) * R / distance);
+            ctx.lineTo(anchorX, anchorY);
+            ctx.strokeStyle = LITE ? 'rgba(28,22,49,.45)' : 'rgba(226,221,255,.55)';
+            ctx.lineWidth = 1;
+            ctx.setLineDash([2, 4]);
+            ctx.stroke();
+            ctx.setLineDash([]);
           }
+          const { x1: boxX, y1: boxY } = box;
+          const textX = boxX + width / 2;
+          const textY = boxY + height / 2;
 
-          const { boxX, boxY, textX, textY, align } = chosenBox;
-
-          // Frosted background pill for high contrast and zero clutter
           ctx.globalCompositeOperation = 'source-over';
-          ctx.fillStyle = LITE ? 'rgba(239, 231, 212, 0.92)' : 'rgba(12, 10, 20, 0.88)';
+          ctx.fillStyle = LITE ? '#EFE7D4' : '#0C0A14';
           ctx.strokeStyle = isSel || isHover ? col : (LITE ? 'rgba(0,0,0,0.18)' : 'rgba(255,255,255,0.16)');
           ctx.lineWidth = isSel || isHover ? 1.5 : 0.8;
 
@@ -1714,10 +1735,10 @@ export function SuperpowerCosmos() {
           ctx.stroke();
 
           // High contrast label text
-          ctx.fillStyle = isSel || isHover
+          ctx.fillStyle = (isSel || isHover) && !LITE
             ? col
             : (isHub ? (LITE ? '#0A0A0A' : '#FAFAF7') : (LITE ? '#333333' : '#C4C8D8'));
-          ctx.textAlign = align;
+          ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           ctx.fillText(labelText, textX, textY);
           ctx.restore();
@@ -1732,10 +1753,10 @@ export function SuperpowerCosmos() {
         const left = Math.min(traceX - traceRadius, traceLabel?.x1 ?? traceX) - width - 12;
         const below = Math.max(traceY + traceRadius, traceLabel?.y2 ?? traceY) + 10;
         const above = Math.min(traceY - traceRadius, traceLabel?.y1 ?? traceY) - height - 10;
-        const bottom = H - height - 60;
+        const bottom = hudTop - height - 10;
         const fitsAside = right + width <= W - 12 || left >= 12;
-        const x = right + width <= W - 12 ? right : left >= 12 ? left : traceX - width / 2;
-        const y = fitsAside ? traceY - height * 0.3 : below <= bottom ? below : above;
+        const x = touchPreview ? (W - width) / 2 : right + width <= W - 12 ? right : left >= 12 ? left : traceX - width / 2;
+        const y = touchPreview ? (traceY > H / 2 ? 102 : bottom) : fitsAside ? traceY - height * 0.3 : below <= bottom ? below : above;
         tracePreview.style.transform = `translate(${Math.max(12, Math.min(W - width - 12, x))}px, ${Math.max(60, Math.min(bottom, y))}px)`;
       }
 
@@ -1801,6 +1822,7 @@ export function SuperpowerCosmos() {
     return () => {
       cancelAnimationFrame(animId);
       interaction.abort();
+      hudObserver.disconnect();
       window.removeEventListener('resize', resize);
       window.removeEventListener('keydown', handleKeyDown);
       routeHandler.current = null;

@@ -189,7 +189,7 @@ export function createFilament(
 
   function draw(
     ctx: CanvasRenderingContext2D, project: Project, occluders: FilamentOccluder[],
-    time: number, quality: number, light: boolean, reduced: boolean, fade: number,
+    time: number, quality: number, light: boolean, reduced: boolean, fade: number, path: number[],
   ) {
     project(start.x, start.y, start.z, a);
     project(position.x, position.y, position.z, b);
@@ -229,10 +229,17 @@ export function createFilament(
       ctx.strokeStyle = light && primary ? lightStroke : strandColor(fiber);
       ctx.lineWidth = (fiber === 0 ? 1.65 : 0.85) * clamp(depth, 0.9, 1.45);
       ctx.beginPath();
+      let previousX = 0, previousY = 0;
       let visible = false;
       for (let i = 0; i <= samples; i++) {
         const u = i / samples;
         sampleStrand(u, fiber, original);
+        // Reuse projected centerline segments for label placement.
+        if (fiber === 0 && !original) {
+          if (i > 0) path.push(previousX, previousY, sample[0], sample[1]);
+          previousX = sample[0];
+          previousY = sample[1];
+        }
         const nextVisible = !occluded();
         const x = sample[0], y = sample[1];
         if (i > 0 && visible !== nextVisible) {
