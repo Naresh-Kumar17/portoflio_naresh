@@ -38,6 +38,9 @@ export function createFilament(
   const decay = damping / 2;
   const frequency = Math.sqrt(stiffness - decay * decay);
   let nx = 0, ny = 0, bow = 0;
+  const darken = (color: string) => color.replace(/[a-f0-9]{2}/gi,
+    channel => Math.round(parseInt(channel, 16) * 0.58).toString(16).padStart(2, '0'));
+  const lightStroke = darken(destinationColor);
   const strandColor = (fiber: number) => fiber % 2 === 0 ? destinationColor : sourceColor;
   const a: ScreenPoint = [0, 0, 0];
   const b: ScreenPoint = [0, 0, 0];
@@ -193,7 +196,7 @@ export function createFilament(
     const depth = clamp((a[2] + b[2]) / 2, 0.6, 1.5);
     const activity = reduced ? 0 : energy;
     const active = state !== 'attached';
-    const visibility = clamp((0.28 + glow * 0.34 + activity * 0.42 + influence * 0.21) * depth) * fade;
+    const visibility = clamp((0.55 + glow * 0.30 + activity * 0.42 + influence * 0.21) * depth) * fade;
     const projectedLength = Math.hypot(b[0] - a[0], b[1] - a[1]);
     const samples = active ? (quality === 2 ? clamp(Math.ceil(projectedLength / 7), 32, 56)
       : quality === 1 ? 26 : 18) : quality === 0 ? 12 : 20;
@@ -221,9 +224,10 @@ export function createFilament(
     }
 
     function stroke(fiber: number, alpha: number, original = false) {
-      ctx.globalAlpha = alpha;
-      ctx.strokeStyle = strandColor(fiber);
-      ctx.lineWidth = (fiber === 0 ? 0.86 : 0.48) * clamp(depth, 0.75, 1.45);
+      const primary = fiber === 0 && !original;
+      ctx.globalAlpha = primary ? Math.max(alpha, (light ? 0.8 : 0.66) * fade) : alpha;
+      ctx.strokeStyle = light && primary ? lightStroke : strandColor(fiber);
+      ctx.lineWidth = (fiber === 0 ? 1.65 : 0.85) * clamp(depth, 0.9, 1.45);
       ctx.beginPath();
       let visible = false;
       for (let i = 0; i <= samples; i++) {
