@@ -1883,12 +1883,9 @@ export function SuperpowerCosmos() {
       <div className="cosmos-hud">
         <div className="hud-hint">
           <span>Drag nodes to arrange</span>
-          <span className="dot">·</span>
-          <span>Drag space to orbit</span>
-          <span className="dot">·</span>
+          <span>Drag empty space to orbit</span>
           <span>Scroll to zoom</span>
-          <span className="dot">·</span>
-          <span>Click node to inspect</span>
+          <span>Select a node to inspect</span>
         </div>
         <div className="hud-actions">
           <button id="reset-orbit" type="button" title="Center View" aria-label="Center View">
