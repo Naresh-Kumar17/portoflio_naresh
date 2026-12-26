@@ -1746,19 +1746,25 @@ export function SuperpowerCosmos() {
       galleryBackdrop?.classList.toggle('show', isGalActive);
       if (mini) {
         mini.style.opacity = isGalActive ? '0' : '1';
-        mini.style.pointerEvents = isGalActive ? 'none' : 'auto';
+        mini.setAttribute('aria-hidden', String(isGalActive));
       }
       if (minilbl) {
         minilbl.style.opacity = isGalActive ? '0' : '1';
-        minilbl.style.pointerEvents = isGalActive ? 'none' : 'auto';
+        minilbl.setAttribute('aria-hidden', String(isGalActive));
       }
 
   animId = requestAnimationFrame(frame);
     }
 
     function drawMinimap(t: number) {
-      const MW = (mini.width = 204);
-      const MH = (mini.height = 138);
+      if (W <= 1100) return;
+      const MW = 240, MH = 162;
+      const ratio = Math.min(2, window.devicePixelRatio || 1);
+      if (mini.width !== Math.round(MW * ratio) || mini.height !== Math.round(MH * ratio)) {
+        mini.width = Math.round(MW * ratio);
+        mini.height = Math.round(MH * ratio);
+        mctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+      }
       mctx.clearRect(0, 0, MW, MH);
 
       const cx = MW / 2, cy = MH / 2;
@@ -1855,8 +1861,8 @@ export function SuperpowerCosmos() {
       </div>
 
       {/* ── Minimap ── */}
-      <div id="minilbl">SITE MAP · you are here</div>
-      <canvas id="mini" />
+      <div id="minilbl">Site map · You are here</div>
+      <canvas id="mini" role="img" aria-labelledby="minilbl" />
 
       {/* ── Tooltip ── */}
       <div id="tip">
